@@ -7,16 +7,6 @@ export const SAMPLE_ORGANIZATIONS = [
   'شرکت‌ها و پیمانکاران همکار',
 ];
 
-export const SAMPLE_DEPARTMENTS = [
-  'مدیریت و دبیرخانه',
-  'فناوری اطلاعات',
-  'مالی و حسابداری',
-  'منابع انسانی',
-  'روابط عمومی',
-  'حقوقی و قراردادها',
-  'حراست و پشتیبانی',
-];
-
 const now = Date.now();
 const daysAgo = (d: number) => new Date(now - d * 86400000).toISOString();
 
@@ -25,7 +15,8 @@ export const SAMPLE_CONTACTS: Contact[] = [
     id: 'sample_01',
     fullName: 'دکتر محمدرضا شریعتی',
     organization: 'ستاد مرکزی سازمان',
-    department: 'مدیریت و دبیرخانه',
+    officeManager: 'الهام کاظمی‌فر (داخلی ۱۰۲)',
+    address: 'تهران، خیابان ولیعصر، ساختمان مرکزی، طبقه ۵، اتاق ۵۰۱',
     jobTitle: 'مدیرکل سازمان',
     extension: '101',
     phones: [
@@ -35,7 +26,7 @@ export const SAMPLE_CONTACTS: Contact[] = [
     notes: [
       {
         id: 'sn_1a',
-        content: 'هماهنگی جلسات خارج از برنامه حتماً از طریق مسئول دفتر (داخلی ۱۰۲) انجام شود.',
+        content: 'هماهنگی جلسات خارج از برنامه حتماً از طریق مسئول دفتر انجام شود.',
         createdAt: daysAgo(12),
       },
     ],
@@ -49,7 +40,8 @@ export const SAMPLE_CONTACTS: Contact[] = [
     id: 'sample_02',
     fullName: 'الهام کاظمی‌فر',
     organization: 'ستاد مرکزی سازمان',
-    department: 'مدیریت و دبیرخانه',
+    officeManager: 'مهدی صادقی',
+    address: 'تهران، خیابان ولیعصر، ساختمان مرکزی، طبقه ۵، دبیرخانه مدیریت',
     jobTitle: 'رئیس دفتر و مسئول دبیرخانه',
     extension: '102',
     phones: [
@@ -74,7 +66,8 @@ export const SAMPLE_CONTACTS: Contact[] = [
     id: 'sample_03',
     fullName: 'مهندس امیرحسین طاهری',
     organization: 'اداره کل فناوری و ارتباطات',
-    department: 'فناوری اطلاعات',
+    officeManager: 'سارا نوروزی',
+    address: 'تهران، بلوار کشاورز، ساختمان فناوری، طبقه ۳، اتاق ۳۰۴',
     jobTitle: 'سرپرست شبکه و زیرساخت',
     extension: '205',
     phones: [
@@ -103,7 +96,8 @@ export const SAMPLE_CONTACTS: Contact[] = [
     id: 'sample_04',
     fullName: 'سارا نوروزی',
     organization: 'اداره کل فناوری و ارتباطات',
-    department: 'فناوری اطلاعات',
+    officeManager: '—',
+    address: 'تهران، بلوار کشاورز، ساختمان فناوری، طبقه ۳، میز پشتیبانی',
     jobTitle: 'کارشناس پشتیبانی سامانه‌ها',
     extension: '208',
     phones: [
@@ -127,7 +121,8 @@ export const SAMPLE_CONTACTS: Contact[] = [
     id: 'sample_05',
     fullName: 'مسعود جلالی',
     organization: 'معاونت مالی و پشتیبانی استان',
-    department: 'مالی و حسابداری',
+    officeManager: 'مریم بهرامی (داخلی ۳۰۴)',
+    address: 'تهران، خیابان بهشتی، ساختمان شماره ۲، طبقه ۲، اتاق ۲۱۰',
     jobTitle: 'مدیر امور مالی',
     extension: '301',
     phones: [
@@ -151,7 +146,8 @@ export const SAMPLE_CONTACTS: Contact[] = [
     id: 'sample_06',
     fullName: 'مریم بهرامی',
     organization: 'معاونت مالی و پشتیبانی استان',
-    department: 'مالی و حسابداری',
+    officeManager: '',
+    address: 'تهران، خیابان بهشتی، ساختمان شماره ۲، طبقه ۲، اتاق ۲۱۲',
     jobTitle: 'کارشناس حقوق و دستمزد',
     extension: '304',
     phones: [
@@ -169,7 +165,8 @@ export const SAMPLE_CONTACTS: Contact[] = [
     id: 'sample_07',
     fullName: 'فرهاد مرادیان',
     organization: 'ستاد مرکزی سازمان',
-    department: 'منابع انسانی',
+    officeManager: 'نرگس رضوی',
+    address: 'تهران، خیابان ولیعصر، ساختمان مرکزی، طبقه ۴، اتاق ۴۰۵',
     jobTitle: 'رئیس اداره کارگزینی و رفاه',
     extension: '401',
     phones: [
@@ -193,7 +190,8 @@ export const SAMPLE_CONTACTS: Contact[] = [
     id: 'sample_08',
     fullName: 'نرگس رضوی',
     organization: 'ستاد مرکزی سازمان',
-    department: 'منابع انسانی',
+    officeManager: '',
+    address: 'تهران، خیابان ولیعصر، ساختمان مرکزی، طبقه ۴، اتاق ۴۰۶',
     jobTitle: 'کارشناس آموزش و جذب',
     extension: '406',
     phones: [
@@ -211,7 +209,8 @@ export const SAMPLE_CONTACTS: Contact[] = [
     id: 'sample_09',
     fullName: 'پویا فرهادی',
     organization: 'ستاد مرکزی سازمان',
-    department: 'روابط عمومی',
+    officeManager: 'شیوا کریمی',
+    address: 'تهران، خیابان ولیعصر، ساختمان مرکزی، طبقه ۱، دفتر روابط عمومی',
     jobTitle: 'مسئول ارتباطات و رسانه‌ها',
     extension: '502',
     phones: [
@@ -235,7 +234,8 @@ export const SAMPLE_CONTACTS: Contact[] = [
     id: 'sample_10',
     fullName: 'وکیل حامد صدری',
     organization: 'ستاد مرکزی سازمان',
-    department: 'حقوقی و قراردادها',
+    officeManager: 'رضا اکبری (داخلی ۶۰۲)',
+    address: 'تهران، خیابان ولیعصر، ساختمان مرکزی، طبقه ۶، اتاق ۶۰۱',
     jobTitle: 'مشاور ارشد حقوقی',
     extension: '601',
     phones: [
@@ -259,7 +259,8 @@ export const SAMPLE_CONTACTS: Contact[] = [
     id: 'sample_11',
     fullName: 'عباس کریمی',
     organization: 'معاونت مالی و پشتیبانی استان',
-    department: 'حراست و پشتیبانی',
+    officeManager: 'حسین نجفی',
+    address: 'تهران، خیابان بهشتی، ساختمان شماره ۲، طبقه همکف، واحد تدارکات',
     jobTitle: 'سرپرست نقلیه و تدارکات',
     extension: '703',
     phones: [
@@ -283,7 +284,8 @@ export const SAMPLE_CONTACTS: Contact[] = [
     id: 'sample_12',
     fullName: 'نگهبانی و پذیرش ورودی اصلی',
     organization: 'معاونت مالی و پشتیبانی استان',
-    department: 'حراست و پشتیبانی',
+    officeManager: '',
+    address: 'تهران، خیابان بهشتی، درب ورودی شمالی، غرفه پذیرش',
     jobTitle: 'شیفت ۲۴ ساعته',
     extension: '700',
     phones: [
@@ -306,7 +308,8 @@ export const SAMPLE_CONTACTS: Contact[] = [
     id: 'sample_13',
     fullName: 'بهنام توکلی (بایگانی)',
     organization: 'معاونت مالی و پشتیبانی استان',
-    department: 'مالی و حسابداری',
+    officeManager: '',
+    address: 'تهران، خیابان بهشتی، ساختمان شماره ۲، طبقه ۱',
     jobTitle: 'کارشناس اسبق خرید و تدارکات',
     extension: '309',
     phones: [
@@ -330,7 +333,8 @@ export const SAMPLE_CONTACTS: Contact[] = [
     id: 'sample_14',
     fullName: 'شرکت پارس شبکه (پیمانکار سابق)',
     organization: 'شرکت‌ها و پیمانکاران همکار',
-    department: 'فناوری اطلاعات',
+    officeManager: 'خانم شریفی',
+    address: 'تهران، خیابان سهروردی شمالی، پلاک ۴۲، واحد ۸',
     jobTitle: 'پشتیبانی فیبر نوری',
     extension: '',
     phones: [

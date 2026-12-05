@@ -8,11 +8,12 @@ import {
   FileText,
   LayoutGrid,
   List,
+  MapPin,
   Plus,
   SearchX,
   Star,
-  StickyNote,
   Trash2,
+  UserCheck,
 } from 'lucide-react';
 import { Contact, NavSection, SortOption, ViewMode } from '../types';
 import {
@@ -29,16 +30,12 @@ interface ContactListViewProps {
   totalStats: {
     activeCount: number;
     organizationsCount: number;
-    departmentsCount: number;
     withExtensionCount: number;
     archivedCount: number;
   };
   organizations: string[];
   selectedOrganization: string;
   onSelectOrganization: (org: string) => void;
-  departments: string[];
-  selectedDepartment: string;
-  onSelectDepartment: (dept: string) => void;
   sortBy: SortOption;
   onSortChange: (sort: SortOption) => void;
   viewMode: ViewMode;
@@ -65,9 +62,6 @@ export const ContactListView: React.FC<ContactListViewProps> = ({
   organizations,
   selectedOrganization,
   onSelectOrganization,
-  departments,
-  selectedDepartment,
-  onSelectDepartment,
   sortBy,
   onSortChange,
   viewMode,
@@ -89,10 +83,7 @@ export const ContactListView: React.FC<ContactListViewProps> = ({
   const getPrimaryPhone = (contact: Contact) =>
     contact.phones.find((p) => p.isPrimary) || contact.phones[0] || null;
 
-  const hasActiveFilter =
-    Boolean(searchQuery) ||
-    selectedOrganization !== 'all' ||
-    selectedDepartment !== 'all';
+  const hasActiveFilter = Boolean(searchQuery) || selectedOrganization !== 'all';
 
   return (
     <div className="space-y-6">
@@ -126,15 +117,10 @@ export const ContactListView: React.FC<ContactListViewProps> = ({
           </div>
           <div className="p-4 sm:p-5 border-r border-slate-200 dark:border-slate-800 lg:border-r-0">
             <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
-              سازمان‌ها / واحدها
+              سازمان‌ها
             </div>
-            <div className="mt-1.5 flex items-baseline gap-2 tabular-nums">
-              <span className="text-2xl font-bold text-slate-900 dark:text-slate-100">
-                {toPersianDigits(totalStats.organizationsCount)}
-              </span>
-              <span className="text-xs text-slate-400 dark:text-slate-500">
-                سازمان · {toPersianDigits(totalStats.departmentsCount)} واحد
-              </span>
+            <div className="mt-1.5 text-2xl font-bold text-slate-900 dark:text-slate-100 tabular-nums">
+              {toPersianDigits(totalStats.organizationsCount)}
             </div>
           </div>
           <div className="p-4 sm:p-5">
@@ -174,21 +160,6 @@ export const ContactListView: React.FC<ContactListViewProps> = ({
             ))}
           </select>
 
-          {/* Department Filter */}
-          <select
-            value={selectedDepartment}
-            onChange={(e) => onSelectDepartment(e.target.value)}
-            aria-label="فیلتر بر اساس واحد سازمانی"
-            className="h-9 px-3 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200 focus:border-blue-500 outline-none cursor-pointer"
-          >
-            <option value="all">همه واحدهای سازمانی</option>
-            {departments.map((dept) => (
-              <option key={dept} value={dept}>
-                {dept}
-              </option>
-            ))}
-          </select>
-
           {/* Sort Select */}
           <select
             value={sortBy}
@@ -198,7 +169,6 @@ export const ContactListView: React.FC<ContactListViewProps> = ({
           >
             <option value="name">مرتب‌سازی: حروف الفبا (نام)</option>
             <option value="organization">مرتب‌سازی: سازمان</option>
-            <option value="department">مرتب‌سازی: واحد سازمانی</option>
             <option value="extension">مرتب‌سازی: شماره داخلی</option>
             <option value="newest">مرتب‌سازی: جدیدترین تغییرات</option>
           </select>
@@ -280,7 +250,7 @@ export const ContactListView: React.FC<ContactListViewProps> = ({
           </h3>
           <p className="mt-1.5 text-sm text-slate-500 dark:text-slate-400 max-w-md mx-auto">
             {hasActiveFilter
-              ? 'عبارت جستجو را تغییر دهید یا فیلتر سازمان و واحد سازمانی را پاک کنید.'
+              ? 'عبارت جستجو را تغییر دهید یا فیلتر سازمان را پاک کنید.'
               : section === 'archive'
               ? 'مخاطبینی که از فهرست فعال بایگانی کنید بدون حذف شماره‌ها و یادداشت‌ها در این بخش نگهداری می‌شوند.'
               : 'می‌توانید نخستین مخاطب را به‌صورت دستی ثبت کنید یا از بخش اکسل فایل شماره‌های خود را وارد نمایید.'}
@@ -292,7 +262,6 @@ export const ContactListView: React.FC<ContactListViewProps> = ({
                 onClick={() => {
                   onClearSearch();
                   onSelectOrganization('all');
-                  onSelectDepartment('all');
                 }}
                 className="h-9 px-4 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors cursor-pointer"
               >
@@ -319,10 +288,10 @@ export const ContactListView: React.FC<ContactListViewProps> = ({
                 <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/80 text-xs font-medium text-slate-500 dark:text-slate-400">
                   <th className="py-3 pr-5 pl-3 w-10"></th>
                   <th className="py-3 px-3">نام و سمت</th>
-                  <th className="py-3 px-3">سازمان و واحد</th>
+                  <th className="py-3 px-3">سازمان و مسئول دفتر</th>
                   <th className="py-3 px-3">شماره تماس</th>
                   <th className="py-3 px-3">داخلی</th>
-                  <th className="py-3 px-3">یادداشت</th>
+                  <th className="py-3 px-3">آدرس</th>
                   <th className="py-3 pl-5 pr-3 text-left">عملیات</th>
                 </tr>
               </thead>
@@ -331,6 +300,10 @@ export const ContactListView: React.FC<ContactListViewProps> = ({
                   const primaryPhone = getPrimaryPhone(contact);
                   const extraCount = Math.max(0, contact.phones.length - 1);
                   const isSelected = selectedContactId === contact.id;
+                  const cleanManager =
+                    contact.officeManager && contact.officeManager.trim() !== '—'
+                      ? contact.officeManager.trim()
+                      : '';
 
                   return (
                     <tr
@@ -368,7 +341,7 @@ export const ContactListView: React.FC<ContactListViewProps> = ({
                         <div className="flex items-center gap-3 min-w-[180px]">
                           <div
                             className={`w-9 h-9 rounded-lg border flex items-center justify-center text-xs font-bold shrink-0 ${getAvatarTone(
-                              contact.organization || contact.department || contact.fullName
+                              contact.organization || contact.fullName
                             )}`}
                           >
                             {getInitials(contact.fullName)}
@@ -386,14 +359,14 @@ export const ContactListView: React.FC<ContactListViewProps> = ({
                         </div>
                       </td>
 
-                      {/* Organization & Department */}
+                      {/* Organization & Office Manager */}
                       <td className="py-3 px-3 whitespace-nowrap">
                         <div className="text-sm font-medium text-slate-800 dark:text-slate-200">
-                          {contact.department || 'عمومی'}
+                          {contact.organization || '—'}
                         </div>
-                        {contact.organization && (
+                        {cleanManager && (
                           <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                            {contact.organization}
+                            مسئول دفتر: {cleanManager}
                           </div>
                         )}
                       </td>
@@ -448,12 +421,15 @@ export const ContactListView: React.FC<ContactListViewProps> = ({
                         )}
                       </td>
 
-                      {/* Notes indicator */}
+                      {/* Address */}
                       <td className="py-3 px-3 whitespace-nowrap">
-                        {contact.notes.length > 0 ? (
-                          <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 max-w-[170px]">
-                            <StickyNote className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                            <span className="truncate">{contact.notes[0].content}</span>
+                        {contact.address ? (
+                          <div
+                            className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 max-w-[200px]"
+                            title={contact.address}
+                          >
+                            <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                            <span className="truncate">{contact.address}</span>
                           </div>
                         ) : (
                           <span className="text-xs text-slate-300 dark:text-slate-600">—</span>
@@ -502,6 +478,10 @@ export const ContactListView: React.FC<ContactListViewProps> = ({
             const primaryPhone = getPrimaryPhone(contact);
             const extraCount = Math.max(0, contact.phones.length - 1);
             const isSelected = selectedContactId === contact.id;
+            const cleanManager =
+              contact.officeManager && contact.officeManager.trim() !== '—'
+                ? contact.officeManager.trim()
+                : '';
 
             return (
               <article
@@ -518,7 +498,7 @@ export const ContactListView: React.FC<ContactListViewProps> = ({
                     <div className="flex items-center gap-3 min-w-0">
                       <div
                         className={`w-11 h-11 rounded-xl border flex items-center justify-center text-sm font-bold shrink-0 ${getAvatarTone(
-                          contact.organization || contact.department || contact.fullName
+                          contact.organization || contact.fullName
                         )}`}
                       >
                         {getInitials(contact.fullName)}
@@ -529,19 +509,15 @@ export const ContactListView: React.FC<ContactListViewProps> = ({
                         </h3>
                         <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-slate-500 dark:text-slate-400">
                           {contact.organization && (
-                            <>
-                              <span className="font-medium text-blue-700 dark:text-blue-400 truncate">
-                                {contact.organization}
-                              </span>
-                              <span aria-hidden="true">·</span>
-                            </>
+                            <span className="font-medium text-blue-700 dark:text-blue-400 truncate">
+                              {contact.organization}
+                            </span>
                           )}
-                          <span className="truncate">{contact.department || 'عمومی'}</span>
+                          {contact.organization && contact.jobTitle && (
+                            <span aria-hidden="true">·</span>
+                          )}
                           {contact.jobTitle && (
-                            <>
-                              <span aria-hidden="true">·</span>
-                              <span className="truncate">{contact.jobTitle}</span>
-                            </>
+                            <span className="truncate">{contact.jobTitle}</span>
                           )}
                         </div>
                       </div>
@@ -566,7 +542,7 @@ export const ContactListView: React.FC<ContactListViewProps> = ({
                     </button>
                   </div>
 
-                  {/* Contact Numbers & Extension */}
+                  {/* Contact Numbers, Extension & Office Manager */}
                   <div className="mt-4 pt-4 border-t border-slate-100 dark:border-slate-800 space-y-2">
                     {primaryPhone && (
                       <div
@@ -609,17 +585,27 @@ export const ContactListView: React.FC<ContactListViewProps> = ({
                         </button>
                       </div>
                     )}
+
+                    {cleanManager && (
+                      <div className="flex items-center justify-between gap-2 text-xs">
+                        <span className="inline-flex items-center gap-1 text-slate-500 dark:text-slate-400 shrink-0">
+                          <UserCheck className="w-3.5 h-3.5" />
+                          <span>مسئول دفتر</span>
+                        </span>
+                        <span className="text-slate-700 dark:text-slate-200 font-medium truncate">
+                          {cleanManager}
+                        </span>
+                      </div>
+                    )}
                   </div>
                 </div>
 
-                {/* Card Footer: Note snippet & quick edit */}
+                {/* Card Footer: Address snippet & quick edit */}
                 <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2 text-xs text-slate-400 dark:text-slate-500">
-                  <div className="flex items-center gap-1.5 min-w-0">
-                    <StickyNote className="w-3.5 h-3.5 shrink-0" />
+                  <div className="flex items-center gap-1.5 min-w-0" title={contact.address || ''}>
+                    <MapPin className="w-3.5 h-3.5 shrink-0" />
                     <span className="truncate">
-                      {contact.notes.length > 0
-                        ? contact.notes[0].content
-                        : 'بدون یادداشت'}
+                      {contact.address || 'آدرس ثبت نشده'}
                     </span>
                   </div>
                   <div

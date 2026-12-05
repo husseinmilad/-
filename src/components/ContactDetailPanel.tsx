@@ -6,11 +6,13 @@ import {
   Copy,
   Edit3,
   Hash,
+  MapPin,
   Phone,
   Plus,
   Star,
   StickyNote,
   Trash2,
+  UserCheck,
   X,
 } from 'lucide-react';
 import { Contact } from '../types';
@@ -70,6 +72,11 @@ export const ContactDetailPanel: React.FC<ContactDetailPanelProps> = ({
     setEditingNoteId(null);
     setEditingNoteText('');
   };
+
+  const hasOfficeManager = Boolean(
+    contact.officeManager && contact.officeManager.trim() && contact.officeManager.trim() !== '—'
+  );
+  const hasAddress = Boolean(contact.address && contact.address.trim());
 
   return (
     <div className="no-print fixed inset-0 z-40 flex justify-end bg-slate-950/35 backdrop-blur-[1px]">
@@ -131,7 +138,7 @@ export const ContactDetailPanel: React.FC<ContactDetailPanelProps> = ({
           <div className="flex items-start gap-4">
             <div
               className={`w-14 h-14 rounded-xl border flex items-center justify-center text-lg font-bold shrink-0 ${getAvatarTone(
-                contact.department || contact.fullName
+                contact.organization || contact.fullName
               )}`}
             >
               {getInitials(contact.fullName)}
@@ -142,21 +149,17 @@ export const ContactDetailPanel: React.FC<ContactDetailPanelProps> = ({
               </h3>
               <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
                 {contact.organization && (
-                  <>
-                    <span className="font-semibold text-blue-700 dark:text-blue-400">
-                      {contact.organization}
-                    </span>
-                    <span aria-hidden="true">·</span>
-                  </>
+                  <span className="font-semibold text-blue-700 dark:text-blue-400">
+                    {contact.organization}
+                  </span>
                 )}
-                <span className="font-medium text-slate-700 dark:text-slate-300">
-                  {contact.department || 'عمومی'}
-                </span>
+                {contact.organization && contact.jobTitle && (
+                  <span aria-hidden="true">·</span>
+                )}
                 {contact.jobTitle && (
-                  <>
-                    <span aria-hidden="true">·</span>
-                    <span>{contact.jobTitle}</span>
-                  </>
+                  <span className="text-slate-700 dark:text-slate-300">
+                    {contact.jobTitle}
+                  </span>
                 )}
               </div>
               <div className="mt-2 text-[11px] text-slate-400 dark:text-slate-500 tabular-nums">
@@ -165,22 +168,67 @@ export const ContactDetailPanel: React.FC<ContactDetailPanelProps> = ({
             </div>
           </div>
 
-          {/* Extension Strip */}
-          {contact.extension && (
-            <div className="flex items-center justify-between py-3 px-4 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/70">
-              <div className="flex items-center gap-2.5 text-sm text-slate-600 dark:text-slate-300">
-                <Hash className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-                <span>شماره داخلی</span>
-              </div>
-              <button
-                type="button"
-                onClick={() => onCopyText(contact.extension, `داخلی ${contact.extension}`)}
-                className="inline-flex items-center gap-2 font-mono-num text-base font-semibold text-slate-900 dark:text-slate-100 hover:text-blue-600 dark:hover:text-blue-400 transition-colors cursor-pointer"
-                title="کپی شماره داخلی"
-              >
-                <span dir="ltr">{contact.extension}</span>
-                <Copy className="w-3.5 h-3.5 text-slate-400" />
-              </button>
+          {/* Office Metadata: Extension, Office Manager & Address */}
+          {(contact.extension || hasOfficeManager || hasAddress) && (
+            <div className="rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/70 divide-y divide-slate-200/70 dark:divide-slate-700/60">
+              {contact.extension && (
+                <div className="flex items-center justify-between py-3 px-4">
+                  <div className="flex items-center gap-2.5 text-xs font-medium text-slate-500 dark:text-slate-400">
+                    <Hash className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+                    <span>شماره داخلی</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => onCopyText(contact.extension, `داخلی ${contact.extension}`)}
+                    className="inline-flex items-center gap-2 font-mono-num text-sm font-semibold text-slate-900 dark:text-slate-100 hover:text-blue-600 dark:hover:text-blue-400 transition-colors cursor-pointer"
+                    title="کپی شماره داخلی"
+                  >
+                    <span dir="ltr">{contact.extension}</span>
+                    <Copy className="w-3.5 h-3.5 text-slate-400" />
+                  </button>
+                </div>
+              )}
+
+              {hasOfficeManager && (
+                <div className="flex items-center justify-between gap-3 py-3 px-4">
+                  <div className="flex items-center gap-2.5 text-xs font-medium text-slate-500 dark:text-slate-400 shrink-0">
+                    <UserCheck className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+                    <span>مسئول دفتر</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => onCopyText(contact.officeManager, contact.officeManager)}
+                    className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-medium text-slate-800 dark:text-slate-100 hover:text-blue-600 dark:hover:text-blue-400 transition-colors text-left cursor-pointer"
+                    title="کپی نام مسئول دفتر"
+                  >
+                    <span>{contact.officeManager}</span>
+                    <Copy className="w-3 h-3 text-slate-400 shrink-0" />
+                  </button>
+                </div>
+              )}
+
+              {hasAddress && (
+                <div className="py-3 px-4 space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2 text-xs font-medium text-slate-500 dark:text-slate-400">
+                      <MapPin className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+                      <span>آدرس</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => onCopyText(contact.address, 'آدرس مخاطب')}
+                      className="inline-flex items-center gap-1 text-[11px] text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors cursor-pointer"
+                      title="کپی آدرس"
+                    >
+                      <Copy className="w-3 h-3" />
+                      <span>کپی</span>
+                    </button>
+                  </div>
+                  <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-200 leading-relaxed pr-6">
+                    {contact.address}
+                  </p>
+                </div>
+              )}
             </div>
           )}
 

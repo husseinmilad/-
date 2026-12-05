@@ -22,7 +22,6 @@ import {
 
 export interface PdfInitialFilters {
   organization?: string;
-  department?: string;
   scope?: 'active' | 'starred' | 'archived' | 'all';
   searchQuery?: string;
 }
@@ -30,13 +29,12 @@ export interface PdfInitialFilters {
 interface PdfReportViewProps {
   contacts: Contact[];
   organizations: string[];
-  departments: string[];
   initialFilters?: PdfInitialFilters | null;
   onNotify: (title: string, variant?: 'success' | 'info' | 'warning' | 'error') => void;
 }
 
 type ReportScope = 'active' | 'starred' | 'archived' | 'all';
-type GroupMode = 'org_dept' | 'dept' | 'flat';
+type GroupMode = 'org' | 'flat';
 type Orientation = 'portrait' | 'landscape';
 type ThemePresetId = 'navy' | 'cobalt' | 'slate' | 'emerald';
 
@@ -90,7 +88,7 @@ const THEME_PRESETS: Record<ThemePresetId, ThemePreset> = {
 };
 
 type PageBlock =
-  | { type: 'groupHeader'; title: string; subtitle?: string; count: number }
+  | { type: 'groupHeader'; title: string; count: number }
   | { type: 'row'; contact: Contact; index: number; isAlt: boolean };
 
 interface PaginatedSheet {
@@ -102,28 +100,28 @@ interface PaginatedSheet {
 export const PdfReportView: React.FC<PdfReportViewProps> = ({
   contacts,
   organizations,
-  departments,
   initialFilters,
   onNotify,
 }) => {
   const [selectedOrg, setSelectedOrg] = useState<string>(
     initialFilters?.organization || 'all'
   );
-  const [selectedDept, setSelectedDept] = useState<string>(
-    initialFilters?.department || 'all'
-  );
   const [scope, setScope] = useState<ReportScope>(initialFilters?.scope || 'active');
   const [filterText, setFilterText] = useState<string>(initialFilters?.searchQuery || '');
-  const [groupMode, setGroupMode] = useState<GroupMode>('org_dept');
+  const [groupMode, setGroupMode] = useState<GroupMode>('org');
   const [orientation, setOrientation] = useState<Orientation>('portrait');
   const [themeId, setThemeId] = useState<ThemePresetId>('navy');
 
   const [customTitle, setCustomTitle] = useState('');
-  const [subtitle, setSubtitle] = useState('فهرست رسمی شماره‌های تماس، داخلی‌ها و واحدهای سازمانی');
+  const [subtitle, setSubtitle] = useState(
+    'فهرست رسمی شماره‌های تماس، داخلی‌ها، مسئولین دفاتر و نشانی‌ها'
+  );
 
   const [showJobTitle, setShowJobTitle] = useState(true);
+  const [showOfficeManager, setShowOfficeManager] = useState(true);
   const [showExtension, setShowExtension] = useState(true);
   const [showExtraPhones, setShowExtraPhones] = useState(true);
+  const [showAddress, setShowAddress] = useState(true);
   const [showNotes, setShowNotes] = useState(false);
   const [showChart, setShowChart] = useState(true);
 
@@ -135,7 +133,6 @@ export const PdfReportView: React.FC<PdfReportViewProps> = ({
   useEffect(() => {
     if (!initialFilters) return;
     if (initialFilters.organization !== undefined) setSelectedOrg(initialFilters.organization);
-    if (initialFilters.department !== undefined) setSelectedDept(initialFilters.department);
     if (initialFilters.scope !== undefined) setScope(initialFilters.scope);
     if (initialFilters.searchQuery !== undefined) setFilterText(initialFilters.searchQuery);
   }, [initialFilters]);
@@ -143,7 +140,6 @@ export const PdfReportView: React.FC<PdfReportViewProps> = ({
   const sheetWidthPx = orientation === 'portrait' ? 794 : 1123;
   const sheetHeightPx = orientation === 'portrait' ? 1123 : 794;
 
-  // Responsive preview scaling so the A4 graphic sheet always fits cleanly inside desktop/tablet pane
   useEffect(() => {
     const updateScale = () => {
       const container = previewContainerRef.current;
@@ -156,18 +152,6 @@ export const PdfReportView: React.FC<PdfReportViewProps> = ({
     window.addEventListener('resize', updateScale);
     return () => window.removeEventListener('resize', updateScale);
   }, [sheetWidthPx]);
-
-  // Available departments narrowed by selected organization
-  const availableDepartments = useMemo(() => {
-    if (selectedOrg === 'all') return departments;
-    const set = new Set<string>();
-    for (const c of contacts) {
-      if ((c.organization || 'بدون سازمان') === selectedOrg && c.department.trim()) {
-        set.add(c.department.trim());
-      }
-    }
-    return Array.from(set).sort((a, b) => a.localeCompare(b, 'fa'));
-  }, [contacts, departments, selectedOrg]);
 
   // Filtered contacts for the PDF report
   const filteredContacts = useMemo(() => {
@@ -184,15 +168,13 @@ export const PdfReportView: React.FC<PdfReportViewProps> = ({
           const orgVal = c.organization.trim() || 'بدون سازمان';
           if (orgVal !== selectedOrg) return false;
         }
-        if (selectedDept !== 'all' && (c.department.trim() || 'عمومی') !== selectedDept) {
-          return false;
-        }
         if (!normQ) return true;
 
         return (
           normalizePersian(c.fullName).includes(normQ) ||
           normalizePersian(c.organization).includes(normQ) ||
-          normalizePersian(c.department).includes(normQ) ||
+          normalizePersian(c.officeManager).includes(normQ) ||
+          normalizePersian(c.address).includes(normQ) ||
           normalizePersian(c.jobTitle).includes(normQ) ||
           normalizePersian(c.extension).includes(normQ) ||
           (digitQ.length >= 2 &&
@@ -201,63 +183,52 @@ export const PdfReportView: React.FC<PdfReportViewProps> = ({
         );
       })
       .sort((a, b) => {
-        if (groupMode === 'org_dept') {
+        if (groupMode === 'org') {
           const orgCmp = (a.organization || 'بدون سازمان').localeCompare(
             b.organization || 'بدون سازمان',
             'fa'
           );
           if (orgCmp !== 0) return orgCmp;
-          const deptCmp = (a.department || 'عمومی').localeCompare(b.department || 'عمومی', 'fa');
-          if (deptCmp !== 0) return deptCmp;
-        } else if (groupMode === 'dept') {
-          const deptCmp = (a.department || 'عمومی').localeCompare(b.department || 'عمومی', 'fa');
-          if (deptCmp !== 0) return deptCmp;
         }
         return a.fullName.localeCompare(b.fullName, 'fa');
       });
-  }, [contacts, scope, selectedOrg, selectedDept, filterText, groupMode]);
+  }, [contacts, scope, selectedOrg, filterText, groupMode]);
 
-  // Summary metrics & chart distribution
+  // Summary metrics & chart distribution by Organization
   const summaryStats = useMemo(() => {
-    const orgSet = new Set<string>();
-    const deptCounts = new Map<string, number>();
+    const orgCounts = new Map<string, number>();
     let extCount = 0;
+    let managerCount = 0;
 
     for (const c of filteredContacts) {
-      if (c.organization.trim()) orgSet.add(c.organization.trim());
-      const key = c.department.trim() || 'عمومی';
-      deptCounts.set(key, (deptCounts.get(key) || 0) + 1);
+      const key = c.organization.trim() || 'سایر / مستقل';
+      orgCounts.set(key, (orgCounts.get(key) || 0) + 1);
       if (c.extension.trim()) extCount++;
+      if (c.officeManager.trim() && c.officeManager.trim() !== '—') managerCount++;
     }
 
-    const chartData = Array.from(deptCounts.entries())
+    const chartData = Array.from(orgCounts.entries())
       .map(([name, count]) => ({ name, count }))
       .sort((a, b) => b.count - a.count)
       .slice(0, 6);
 
     return {
       total: filteredContacts.length,
-      orgCount: orgSet.size,
-      deptCount: deptCounts.size,
+      orgCount: orgCounts.size,
+      managerCount,
       extCount,
       chartData,
     };
   }, [filteredContacts]);
 
   const autoReportTitle = useMemo(() => {
-    if (selectedOrg !== 'all' && selectedDept !== 'all') {
-      return `دفترچه تلفن ${selectedOrg} — واحد ${selectedDept}`;
-    }
     if (selectedOrg !== 'all') {
       return `دفترچه راهنمای تلفن ${selectedOrg}`;
-    }
-    if (selectedDept !== 'all') {
-      return `فهرست شماره‌های تماس واحد ${selectedDept}`;
     }
     if (scope === 'starred') return 'فهرست مخاطبین برگزیده و ضروری';
     if (scope === 'archived') return 'گزارش بایگانی شماره تلفن‌ها';
     return 'دفترچه راهنمای جامع شماره تلفن‌های سازمانی';
-  }, [selectedOrg, selectedDept, scope]);
+  }, [selectedOrg, scope]);
 
   const resolvedTitle = customTitle.trim() || autoReportTitle;
   const activeTheme = THEME_PRESETS[themeId];
@@ -274,27 +245,19 @@ export const PdfReportView: React.FC<PdfReportViewProps> = ({
         blocks.push({ type: 'row', contact, index: rowCounter, isAlt: i % 2 === 1 });
       });
     } else {
-      const groups = new Map<string, { title: string; subtitle?: string; items: Contact[] }>();
+      const groups = new Map<string, { title: string; items: Contact[] }>();
       for (const c of filteredContacts) {
         const orgLabel = c.organization.trim() || 'سایر / بدون سازمان';
-        const deptLabel = c.department.trim() || 'عمومی';
-        const key = groupMode === 'org_dept' ? `${orgLabel}|||${deptLabel}` : deptLabel;
-
-        if (!groups.has(key)) {
-          groups.set(key, {
-            title: groupMode === 'org_dept' ? deptLabel : deptLabel,
-            subtitle: groupMode === 'org_dept' ? orgLabel : undefined,
-            items: [],
-          });
+        if (!groups.has(orgLabel)) {
+          groups.set(orgLabel, { title: orgLabel, items: [] });
         }
-        groups.get(key)!.items.push(c);
+        groups.get(orgLabel)!.items.push(c);
       }
 
       for (const group of groups.values()) {
         blocks.push({
           type: 'groupHeader',
           title: group.title,
-          subtitle: group.subtitle,
           count: group.items.length,
         });
         group.items.forEach((contact, idx) => {
@@ -304,7 +267,6 @@ export const PdfReportView: React.FC<PdfReportViewProps> = ({
       }
     }
 
-    // Estimate visual units per block to guarantee crisp pagination without overflow
     const firstPageBudget =
       orientation === 'portrait'
         ? shouldRenderChart
@@ -318,11 +280,15 @@ export const PdfReportView: React.FC<PdfReportViewProps> = ({
     const estimateBlockHeight = (block: PageBlock): number => {
       if (block.type === 'groupHeader') return 42;
       const phoneLines = showExtraPhones ? Math.max(1, block.contact.phones.length) : 1;
+      const addressBonus =
+        showAddress && block.contact.address
+          ? Math.min(44, Math.ceil(block.contact.address.length / 32) * 15)
+          : 0;
       const noteBonus =
         showNotes && block.contact.notes.length > 0
-          ? Math.min(48, Math.ceil(block.contact.notes[0].content.length / 36) * 16)
+          ? Math.min(48, Math.ceil(block.contact.notes[0].content.length / 34) * 15)
           : 0;
-      return Math.max(42, 24 + phoneLines * 17 + noteBonus);
+      return Math.max(44, 24 + Math.max(phoneLines * 17, addressBonus, noteBonus));
     };
 
     const paginated: PaginatedSheet[] = [];
@@ -335,7 +301,6 @@ export const PdfReportView: React.FC<PdfReportViewProps> = ({
       const budget = isFirst ? firstPageBudget : nextPageBudget;
       const h = estimateBlockHeight(block);
 
-      // Avoid orphaned groupHeader at the very bottom of a page
       const nextBlockHeight =
         block.type === 'groupHeader' && blocks[i + 1]
           ? estimateBlockHeight(blocks[i + 1])
@@ -365,7 +330,15 @@ export const PdfReportView: React.FC<PdfReportViewProps> = ({
     }
 
     return paginated;
-  }, [filteredContacts, groupMode, orientation, shouldRenderChart, showExtraPhones, showNotes]);
+  }, [
+    filteredContacts,
+    groupMode,
+    orientation,
+    shouldRenderChart,
+    showExtraPhones,
+    showAddress,
+    showNotes,
+  ]);
 
   const handleDownloadPdf = async () => {
     if (filteredContacts.length === 0) {
@@ -375,7 +348,6 @@ export const PdfReportView: React.FC<PdfReportViewProps> = ({
 
     setIsGenerating(true);
     try {
-      // Wait for fonts to be fully ready before capturing
       if (document.fonts && document.fonts.ready) {
         await document.fonts.ready;
       }
@@ -433,7 +405,6 @@ export const PdfReportView: React.FC<PdfReportViewProps> = ({
 
   const handleResetFilters = () => {
     setSelectedOrg('all');
-    setSelectedDept('all');
     setScope('active');
     setFilterText('');
     setCustomTitle('');
@@ -463,7 +434,7 @@ export const PdfReportView: React.FC<PdfReportViewProps> = ({
             </h2>
           </div>
           <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-            مخاطبین را بر اساس سازمان، واحد سازمانی یا وضعیت فیلتر کنید، پیش‌نمایش صفحه‌بندی A4 را ببینید و خروجی PDF تمیز و آماده چاپ دریافت کنید.
+            مخاطبین را بر اساس سازمان، وضعیت یا جستجوی متنی فیلتر کنید، پیش‌نمایش صفحه‌بندی A4 را ببینید و خروجی PDF تمیز و آماده چاپ دریافت کنید.
           </p>
         </div>
 
@@ -527,34 +498,13 @@ export const PdfReportView: React.FC<PdfReportViewProps> = ({
                 </label>
                 <select
                   value={selectedOrg}
-                  onChange={(e) => {
-                    setSelectedOrg(e.target.value);
-                    setSelectedDept('all');
-                  }}
+                  onChange={(e) => setSelectedOrg(e.target.value)}
                   className="w-full h-9 px-3 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-xs text-slate-900 dark:text-slate-100 outline-none focus:border-blue-500"
                 >
                   <option value="all">همه سازمان‌ها</option>
                   {organizations.map((org) => (
                     <option key={org} value={org}>
                       {org}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1.5">
-                  واحد سازمانی
-                </label>
-                <select
-                  value={selectedDept}
-                  onChange={(e) => setSelectedDept(e.target.value)}
-                  className="w-full h-9 px-3 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-xs text-slate-900 dark:text-slate-100 outline-none focus:border-blue-500"
-                >
-                  <option value="all">همه واحدهای سازمانی</option>
-                  {availableDepartments.map((dept) => (
-                    <option key={dept} value={dept}>
-                      {dept}
                     </option>
                   ))}
                 </select>
@@ -584,7 +534,7 @@ export const PdfReportView: React.FC<PdfReportViewProps> = ({
                   type="text"
                   value={filterText}
                   onChange={(e) => setFilterText(e.target.value)}
-                  placeholder="مثلاً مدیر، کارشناس، ۰۲۱..."
+                  placeholder="مثلاً مدیر، مسئول دفتر، ولیعصر، ۰۲۱..."
                   className="w-full h-9 px-3 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-xs text-slate-900 dark:text-slate-100 outline-none focus:border-blue-500"
                 />
               </div>
@@ -641,8 +591,7 @@ export const PdfReportView: React.FC<PdfReportViewProps> = ({
                     onChange={(e) => setGroupMode(e.target.value as GroupMode)}
                     className="w-full h-9 px-2.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-xs text-slate-900 dark:text-slate-100 outline-none"
                   >
-                    <option value="org_dept">سازمان و واحد</option>
-                    <option value="dept">واحد سازمانی</option>
+                    <option value="org">بر اساس سازمان</option>
                     <option value="flat">فهرست الفبایی</option>
                   </select>
                 </div>
@@ -696,15 +645,21 @@ export const PdfReportView: React.FC<PdfReportViewProps> = ({
                 </span>
                 {[
                   { label: 'نمایش سمت شغلی', checked: showJobTitle, set: setShowJobTitle },
+                  {
+                    label: 'نمایش مسئول دفتر',
+                    checked: showOfficeManager,
+                    set: setShowOfficeManager,
+                  },
                   { label: 'نمایش شماره داخلی', checked: showExtension, set: setShowExtension },
                   {
                     label: 'نمایش سایر شماره‌های هر فرد',
                     checked: showExtraPhones,
                     set: setShowExtraPhones,
                   },
+                  { label: 'نمایش ستون آدرس', checked: showAddress, set: setShowAddress },
                   { label: 'نمایش ستون یادداشت‌ها', checked: showNotes, set: setShowNotes },
                   {
-                    label: 'نمودار گرافیکی توزیع واحدها در صفحه اول',
+                    label: 'نمودار گرافیکی توزیع سازمان‌ها در صفحه اول',
                     checked: showChart,
                     set: setShowChart,
                   },
@@ -747,7 +702,7 @@ export const PdfReportView: React.FC<PdfReportViewProps> = ({
                 هیچ مخاطبی با فیلترهای انتخاب‌شده یافت نشد.
               </p>
               <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                سازمان، واحد سازمانی یا محدوده مخاطبین را تغییر دهید تا پیش‌نمایش گزارش آماده شود.
+                سازمان یا محدوده مخاطبین را تغییر دهید تا پیش‌نمایش گزارش آماده شود.
               </p>
             </div>
           ) : (
@@ -795,7 +750,6 @@ export const PdfReportView: React.FC<PdfReportViewProps> = ({
                               overflow: 'hidden',
                             }}
                           >
-                            {/* Subtle Geometric Accent SVG */}
                             <svg
                               width="260"
                               height="150"
@@ -897,7 +851,6 @@ export const PdfReportView: React.FC<PdfReportViewProps> = ({
                                 <div>تاریخ تهیه: {generatedAtShamsi}</div>
                                 <div>محدوده: {scopeLabel}</div>
                                 {selectedOrg !== 'all' && <div>سازمان: {selectedOrg}</div>}
-                                {selectedDept !== 'all' && <div>واحد: {selectedDept}</div>}
                               </div>
                             </div>
                           </div>
@@ -926,9 +879,9 @@ export const PdfReportView: React.FC<PdfReportViewProps> = ({
                               </div>
                             </div>
                             <div>
-                              <div style={{ fontSize: '10px', color: '#64748B' }}>واحدهای سازمانی</div>
+                              <div style={{ fontSize: '10px', color: '#64748B' }}>دارای مسئول دفتر</div>
                               <div style={{ fontSize: '15px', fontWeight: 700, color: '#0F172A' }}>
-                                {toPersianDigits(summaryStats.deptCount)} واحد
+                                {toPersianDigits(summaryStats.managerCount)} مورد
                               </div>
                             </div>
                             <div>
@@ -956,7 +909,7 @@ export const PdfReportView: React.FC<PdfReportViewProps> = ({
                                   marginBottom: '8px',
                                 }}
                               >
-                                توزیع مخاطبین در واحدهای سازمانی
+                                توزیع مخاطبین در سازمان‌ها
                               </div>
                               <div
                                 style={{
@@ -977,7 +930,7 @@ export const PdfReportView: React.FC<PdfReportViewProps> = ({
                                   >
                                     <span
                                       style={{
-                                        width: '105px',
+                                        width: '120px',
                                         color: '#334155',
                                         overflow: 'hidden',
                                         textOverflow: 'ellipsis',
@@ -1052,7 +1005,7 @@ export const PdfReportView: React.FC<PdfReportViewProps> = ({
                           style={{
                             width: '100%',
                             borderCollapse: 'collapse',
-                            fontSize: '11px',
+                            fontSize: '10.5px',
                             textAlign: 'right',
                           }}
                         >
@@ -1065,26 +1018,27 @@ export const PdfReportView: React.FC<PdfReportViewProps> = ({
                                 color: '#334155',
                               }}
                             >
-                              <th style={{ padding: '8px 6px', width: '28px', fontWeight: 600 }}>
+                              <th style={{ padding: '8px 6px', width: '26px', fontWeight: 600 }}>
                                 #
                               </th>
-                              <th style={{ padding: '8px 8px', fontWeight: 600 }}>
+                              <th style={{ padding: '8px 7px', fontWeight: 600 }}>
                                 نام و نام خانوادگی
                               </th>
                               {groupMode === 'flat' && (
-                                <th style={{ padding: '8px 8px', fontWeight: 600 }}>
-                                  سازمان / واحد
-                                </th>
+                                <th style={{ padding: '8px 7px', fontWeight: 600 }}>سازمان</th>
                               )}
                               {showJobTitle && (
-                                <th style={{ padding: '8px 8px', fontWeight: 600 }}>سمت شغلی</th>
+                                <th style={{ padding: '8px 7px', fontWeight: 600 }}>سمت شغلی</th>
                               )}
-                              <th style={{ padding: '8px 8px', fontWeight: 600 }}>شماره تماس</th>
+                              {showOfficeManager && (
+                                <th style={{ padding: '8px 7px', fontWeight: 600 }}>مسئول دفتر</th>
+                              )}
+                              <th style={{ padding: '8px 7px', fontWeight: 600 }}>شماره تماس</th>
                               {showExtension && (
                                 <th
                                   style={{
-                                    padding: '8px 8px',
-                                    width: '62px',
+                                    padding: '8px 6px',
+                                    width: '54px',
                                     fontWeight: 600,
                                     textAlign: 'center',
                                   }}
@@ -1092,8 +1046,11 @@ export const PdfReportView: React.FC<PdfReportViewProps> = ({
                                   داخلی
                                 </th>
                               )}
+                              {showAddress && (
+                                <th style={{ padding: '8px 7px', fontWeight: 600 }}>آدرس</th>
+                              )}
                               {showNotes && (
-                                <th style={{ padding: '8px 8px', fontWeight: 600 }}>یادداشت</th>
+                                <th style={{ padding: '8px 7px', fontWeight: 600 }}>یادداشت</th>
                               )}
                             </tr>
                           </thead>
@@ -1103,7 +1060,9 @@ export const PdfReportView: React.FC<PdfReportViewProps> = ({
                                 3 +
                                 (groupMode === 'flat' ? 1 : 0) +
                                 (showJobTitle ? 1 : 0) +
+                                (showOfficeManager ? 1 : 0) +
                                 (showExtension ? 1 : 0) +
+                                (showAddress ? 1 : 0) +
                                 (showNotes ? 1 : 0);
 
                               if (block.type === 'groupHeader') {
@@ -1112,7 +1071,7 @@ export const PdfReportView: React.FC<PdfReportViewProps> = ({
                                     <td
                                       colSpan={colSpan}
                                       style={{
-                                        padding: '10px 10px 7px',
+                                        padding: '9px 10px 7px',
                                         backgroundColor: activeTheme.accentSoft,
                                         borderTop: `1px solid ${activeTheme.borderTint}`,
                                         borderBottom: `1px solid ${activeTheme.borderTint}`,
@@ -1127,19 +1086,7 @@ export const PdfReportView: React.FC<PdfReportViewProps> = ({
                                         }}
                                       >
                                         <div style={{ fontWeight: 700, fontSize: '11.5px' }}>
-                                          {block.subtitle ? (
-                                            <>
-                                              <span style={{ opacity: 0.78, fontWeight: 500 }}>
-                                                {block.subtitle}
-                                              </span>
-                                              <span style={{ margin: '0 6px', opacity: 0.5 }}>
-                                                /
-                                              </span>
-                                              <span>{block.title}</span>
-                                            </>
-                                          ) : (
-                                            block.title
-                                          )}
+                                          {block.title}
                                         </div>
                                         <span style={{ fontSize: '10px', opacity: 0.85 }}>
                                           {toPersianDigits(block.count)} مخاطب
@@ -1174,37 +1121,27 @@ export const PdfReportView: React.FC<PdfReportViewProps> = ({
                                   >
                                     {toPersianDigits(block.index)}
                                   </td>
-                                  <td style={{ padding: '7px 8px', fontWeight: 600, color: '#0F172A' }}>
-                                    <div>{c.fullName}</div>
-                                    {groupMode === 'dept' && c.organization && (
-                                      <div
-                                        style={{
-                                          fontSize: '9.5px',
-                                          fontWeight: 400,
-                                          color: '#64748B',
-                                          marginTop: '1px',
-                                        }}
-                                      >
-                                        {c.organization}
-                                      </div>
-                                    )}
+                                  <td style={{ padding: '7px 7px', fontWeight: 600, color: '#0F172A' }}>
+                                    {c.fullName}
                                   </td>
                                   {groupMode === 'flat' && (
-                                    <td style={{ padding: '7px 8px', color: '#334155' }}>
-                                      <div>{c.department || 'عمومی'}</div>
-                                      {c.organization && (
-                                        <div style={{ fontSize: '9.5px', color: '#64748B' }}>
-                                          {c.organization}
-                                        </div>
-                                      )}
+                                    <td style={{ padding: '7px 7px', color: '#334155' }}>
+                                      {c.organization || '—'}
                                     </td>
                                   )}
                                   {showJobTitle && (
-                                    <td style={{ padding: '7px 8px', color: '#475569' }}>
+                                    <td style={{ padding: '7px 7px', color: '#475569' }}>
                                       {c.jobTitle || '—'}
                                     </td>
                                   )}
-                                  <td style={{ padding: '7px 8px' }}>
+                                  {showOfficeManager && (
+                                    <td style={{ padding: '7px 7px', color: '#475569' }}>
+                                      {c.officeManager && c.officeManager !== '—'
+                                        ? c.officeManager
+                                        : '—'}
+                                    </td>
+                                  )}
+                                  <td style={{ padding: '7px 7px', whiteSpace: 'nowrap' }}>
                                     {primaryPhone ? (
                                       <div
                                         style={{
@@ -1217,7 +1154,7 @@ export const PdfReportView: React.FC<PdfReportViewProps> = ({
                                           style={{
                                             display: 'flex',
                                             alignItems: 'center',
-                                            gap: '6px',
+                                            gap: '5px',
                                           }}
                                         >
                                           <span
@@ -1226,12 +1163,12 @@ export const PdfReportView: React.FC<PdfReportViewProps> = ({
                                               fontFamily: "'JetBrains Mono', monospace",
                                               fontWeight: 600,
                                               color: '#0F172A',
-                                              fontSize: '11px',
+                                              fontSize: '10.5px',
                                             }}
                                           >
                                             {formatPhoneDisplay(primaryPhone.number)}
                                           </span>
-                                          <span style={{ fontSize: '9.5px', color: '#64748B' }}>
+                                          <span style={{ fontSize: '9px', color: '#64748B' }}>
                                             ({PHONE_TYPE_LABELS[primaryPhone.type]})
                                           </span>
                                         </div>
@@ -1241,7 +1178,7 @@ export const PdfReportView: React.FC<PdfReportViewProps> = ({
                                             style={{
                                               display: 'flex',
                                               alignItems: 'center',
-                                              gap: '6px',
+                                              gap: '5px',
                                               color: '#475569',
                                             }}
                                           >
@@ -1249,12 +1186,12 @@ export const PdfReportView: React.FC<PdfReportViewProps> = ({
                                               dir="ltr"
                                               style={{
                                                 fontFamily: "'JetBrains Mono', monospace",
-                                                fontSize: '10.5px',
+                                                fontSize: '10px',
                                               }}
                                             >
                                               {formatPhoneDisplay(ep.number)}
                                             </span>
-                                            <span style={{ fontSize: '9px', color: '#64748B' }}>
+                                            <span style={{ fontSize: '8.5px', color: '#64748B' }}>
                                               ({PHONE_TYPE_LABELS[ep.type]})
                                             </span>
                                           </div>
@@ -1267,7 +1204,7 @@ export const PdfReportView: React.FC<PdfReportViewProps> = ({
                                   {showExtension && (
                                     <td
                                       style={{
-                                        padding: '7px 8px',
+                                        padding: '7px 6px',
                                         textAlign: 'center',
                                         fontFamily: "'JetBrains Mono', monospace",
                                         fontWeight: 600,
@@ -1277,13 +1214,26 @@ export const PdfReportView: React.FC<PdfReportViewProps> = ({
                                       {c.extension ? <span dir="ltr">{c.extension}</span> : '—'}
                                     </td>
                                   )}
+                                  {showAddress && (
+                                    <td
+                                      style={{
+                                        padding: '7px 7px',
+                                        color: '#475569',
+                                        fontSize: '9.5px',
+                                        maxWidth: orientation === 'landscape' ? '210px' : '155px',
+                                        lineHeight: 1.5,
+                                      }}
+                                    >
+                                      {c.address || '—'}
+                                    </td>
+                                  )}
                                   {showNotes && (
                                     <td
                                       style={{
-                                        padding: '7px 8px',
+                                        padding: '7px 7px',
                                         color: '#475569',
-                                        fontSize: '10px',
-                                        maxWidth: '175px',
+                                        fontSize: '9.5px',
+                                        maxWidth: '150px',
                                         lineHeight: 1.5,
                                       }}
                                     >

@@ -31,8 +31,9 @@ export const EXCEL_ROLE_OPTIONS: { value: ExcelColumnRole; label: string }[] = [
   { value: 'firstName', label: 'نام (کوچک)' },
   { value: 'lastName', label: 'نام خانوادگی' },
   { value: 'organization', label: 'سازمان / اداره / شرکت' },
-  { value: 'department', label: 'واحد سازمانی / بخش' },
   { value: 'jobTitle', label: 'سمت شغلی' },
+  { value: 'officeManager', label: 'مسئول دفتر' },
+  { value: 'address', label: 'آدرس / نشانی' },
   { value: 'extension', label: 'شماره داخلی' },
   { value: 'phone_mobile', label: 'شماره همراه (موبایل)' },
   { value: 'phone_office', label: 'تلفن ثابت / اداری' },
@@ -90,7 +91,7 @@ export function detectHasHeaderRow(rows: string[][]): boolean {
     const norm = normalizePersian(cell);
     if (!norm) continue;
     if (
-      /(نام|فامیل|نام خانوادگی|شماره|تلفن|موبایل|همراه|واحد|اداره|بخش|سازمان|سمت|پست|داخلی|توضیح|یادداشت|فکس|name|phone|mobile|tel|dept|department|unit|title|role|ext|extension|note|fax)/.test(
+      /(نام|فامیل|نام خانوادگی|شماره|تلفن|موبایل|همراه|سازمان|اداره|شرکت|سمت|پست|داخلی|مسئول دفتر|رئیس دفتر|منشی|آدرس|نشانی|توضیح|یادداشت|فکس|name|phone|mobile|tel|org|company|title|role|ext|extension|manager|secretary|address|note|fax)/.test(
         norm
       )
     ) {
@@ -122,11 +123,14 @@ function detectRoleFromHeader(header: string): ExcelColumnRole | null {
   if (/^(نام|نام کوچک|first\s*name|given\s*name)$/.test(norm)) {
     return 'firstName';
   }
-  if (/(نام سازمان|سازمان|ارگان|شرکت|نهاد|وزارت|شهرداری|اداره کل|موسسه|organization|org|company|institution|agency)/.test(norm) && !norm.includes('واحد')) {
-    return 'organization';
+  if (/(مسئول دفتر|رئیس دفتر|دفتر دار|منشی|office\s*manager|secretary|assistant)/.test(norm)) {
+    return 'officeManager';
   }
-  if (/(واحد|بخش|اداره|معاونت|مدیریت|دپارتمان|گروه|دفتر|dept|department|unit|division|office\s*name)/.test(norm)) {
-    return 'department';
+  if (/(آدرس|نشانی|محل کار|نشانی محل|ساختمان|طبقه|اتاق|پلاک|address|location)/.test(norm)) {
+    return 'address';
+  }
+  if (/(نام سازمان|سازمان|ارگان|شرکت|نهاد|وزارت|شهرداری|اداره|موسسه|معاونت|مدیریت|واحد|بخش|organization|org|company|institution|agency|dept|department)/.test(norm)) {
+    return 'organization';
   }
   if (/(سمت|پست|عنوان شغلی|شغل|مسئولیت|رتبه|title|role|position|job)/.test(norm)) {
     return 'jobTitle';
@@ -146,7 +150,7 @@ function detectRoleFromHeader(header: string): ExcelColumnRole | null {
   if (/(تلفن|ثابت|اداری|شماره|تماس|phone|tel|landline|number)/.test(norm)) {
     return 'phone_office';
   }
-  if (/(یادداشت|توضیح|شرح|ملاحظات|نشانی|آدرس|ایمیل|note|comment|remark|desc)/.test(norm)) {
+  if (/(یادداشت|توضیح|شرح|ملاحظات|ایمیل|note|comment|remark|desc)/.test(norm)) {
     return 'note';
   }
   if (/^(ردیف|شماره ردیف|کد|#|no|id|row)$/.test(norm)) {
@@ -171,12 +175,12 @@ function detectRoleFromValues(values: string[], usedRoles: Set<ExcelColumnRole>)
   let extCount = 0;
   let seqCount = 0;
   let textCount = 0;
+  let addressHintCount = 0;
 
   nonEmpty.forEach((raw, idx) => {
     const clean = toEnglishDigits(raw).trim();
     const digits = normalizePhoneDigits(clean);
 
-    // Check if sequential row number (1, 2, 3...)
     if (/^\d+$/.test(clean) && Number(clean) === idx + 1) {
       seqCount++;
     }
@@ -189,6 +193,9 @@ function detectRoleFromValues(values: string[], usedRoles: Set<ExcelColumnRole>)
       extCount++;
     } else if (/[آ-یa-zA-Z]{2,}/.test(clean)) {
       textCount++;
+      if (/(خیابان|بلوار|میدان|کوچه|پلاک|طبقه|اتاق|ساختمان|تهران|استان)/.test(clean)) {
+        addressHintCount++;
+      }
     }
   });
 
@@ -199,13 +206,16 @@ function detectRoleFromValues(values: string[], usedRoles: Set<ExcelColumnRole>)
   if (extCount / total >= 0.5 && !usedRoles.has('extension')) return 'extension';
 
   if (textCount / total >= 0.5) {
+    if (addressHintCount / total >= 0.35 && !usedRoles.has('address')) return 'address';
     const uniqueRatio = new Set(nonEmpty.map(normalizePersian)).size / total;
     const avgLen = nonEmpty.reduce((acc, s) => acc + s.length, 0) / total;
 
-    if (avgLen > 38) return 'note';
+    if (avgLen > 45 && !usedRoles.has('address')) return 'address';
+    if (avgLen > 45) return 'note';
     if (!usedRoles.has('fullName') && uniqueRatio >= 0.55) return 'fullName';
-    if (!usedRoles.has('department') && (uniqueRatio <= 0.65 || total <= 4)) return 'department';
+    if (!usedRoles.has('organization') && (uniqueRatio <= 0.65 || total <= 4)) return 'organization';
     if (!usedRoles.has('jobTitle')) return 'jobTitle';
+    if (!usedRoles.has('officeManager')) return 'officeManager';
     return 'note';
   }
 
@@ -233,7 +243,6 @@ export function autoDetectColumnRoles(rows: string[][], hasHeader: boolean): Exc
   // Pass 2: value pattern heuristics for columns still unmapped
   for (let c = 0; c < colCount; c++) {
     if (roles[c] !== 'ignore') continue;
-    // Skip if header explicitly said row number/index
     if (hasHeader && /^(ردیف|شماره ردیف|#|no|row|id)$/.test(normalizePersian(rows[0][c]))) {
       continue;
     }
@@ -276,7 +285,8 @@ export function buildContactsFromExcel(
     let firstName = '';
     let lastName = '';
     let organization = '';
-    let department = '';
+    let officeManager = '';
+    let address = '';
     let jobTitle = '';
     let extension = '';
     const phones: PhoneEntry[] = [];
@@ -299,8 +309,11 @@ export function buildContactsFromExcel(
         case 'organization':
           organization = organization ? `${organization} - ${value}` : value;
           break;
-        case 'department':
-          department = department ? `${department} - ${value}` : value;
+        case 'officeManager':
+          officeManager = officeManager ? `${officeManager}، ${value}` : value;
+          break;
+        case 'address':
+          address = address ? `${address}، ${value}` : value;
           break;
         case 'jobTitle':
           jobTitle = jobTitle ? `${jobTitle}، ${value}` : value;
@@ -347,7 +360,8 @@ export function buildContactsFromExcel(
       id: createId('ct'),
       fullName: resolvedName,
       organization,
-      department: department || 'عمومی',
+      officeManager,
+      address,
       jobTitle,
       extension,
       phones,
@@ -395,10 +409,10 @@ export function applyExcelImport(
             const samePhone =
               incPhoneDigits.size > 0 &&
               ex.phones.some((p) => incPhoneDigits.has(normalizePhoneDigits(p.number)));
-            const sameNameAndDept =
+            const sameNameAndOrg =
               normalizePersian(ex.fullName) === incNormName &&
-              normalizePersian(ex.department) === normalizePersian(inc.department);
-            return samePhone || sameNameAndDept;
+              normalizePersian(ex.organization) === normalizePersian(inc.organization);
+            return samePhone || sameNameAndOrg;
           });
 
     if (existingIdx === -1) {
@@ -417,7 +431,8 @@ export function applyExcelImport(
         ...prev,
         fullName: inc.fullName || prev.fullName,
         organization: inc.organization || prev.organization,
-        department: inc.department && inc.department !== 'عمومی' ? inc.department : prev.department,
+        officeManager: inc.officeManager || prev.officeManager,
+        address: inc.address || prev.address,
         jobTitle: inc.jobTitle || prev.jobTitle,
         extension: inc.extension || prev.extension,
         phones: [...prev.phones, ...newPhones],
@@ -433,6 +448,8 @@ export function applyExcelImport(
 
 export interface ExportOptions {
   includeJobTitle: boolean;
+  includeOfficeManager: boolean;
+  includeAddress: boolean;
   includeExtension: boolean;
   includeNotes: boolean;
   includeStatus: boolean;
@@ -451,11 +468,13 @@ export function exportContactsToExcel(contacts: Contact[], options: ExportOption
       'ردیف': idx + 1,
       'نام و نام خانوادگی': contact.fullName,
       'سازمان': contact.organization || '—',
-      'واحد سازمانی': contact.department || '—',
     };
 
     if (options.includeJobTitle) {
       row['سمت شغلی'] = contact.jobTitle || '—';
+    }
+    if (options.includeOfficeManager) {
+      row['مسئول دفتر'] = contact.officeManager || '—';
     }
     if (options.includeExtension) {
       row['شماره داخلی'] = contact.extension || '—';
@@ -464,6 +483,10 @@ export function exportContactsToExcel(contacts: Contact[], options: ExportOption
     row['شماره اصلی'] = primaryPhone ? primaryPhone.number : '—';
     row['نوع شماره اصلی'] = primaryPhone ? PHONE_TYPE_LABELS[primaryPhone.type] : '—';
     row['سایر شماره‌ها'] = otherPhones || '—';
+
+    if (options.includeAddress) {
+      row['آدرس'] = contact.address || '—';
+    }
 
     if (options.includeNotes) {
       row['یادداشت‌ها'] =
@@ -486,13 +509,14 @@ export function exportContactsToExcel(contacts: Contact[], options: ExportOption
     { wch: 6 },
     { wch: 24 },
     { wch: 22 },
-    { wch: 20 },
     ...(options.includeJobTitle ? [{ wch: 22 }] : []),
+    ...(options.includeOfficeManager ? [{ wch: 22 }] : []),
     ...(options.includeExtension ? [{ wch: 12 }] : []),
     { wch: 16 },
     { wch: 14 },
     { wch: 30 },
-    ...(options.includeNotes ? [{ wch: 42 }] : []),
+    ...(options.includeAddress ? [{ wch: 38 }] : []),
+    ...(options.includeNotes ? [{ wch: 40 }] : []),
     ...(options.includeStatus ? [{ wch: 14 }] : []),
   ];
 

@@ -1,7 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
   ArrowLeft,
-  Building2,
   Check,
   Edit3,
   FileText,
@@ -13,42 +12,27 @@ import {
 import { Contact } from '../types';
 import { normalizePersian, toPersianDigits } from '../utils/persian';
 
-interface DepartmentsViewProps {
+interface OrganizationsViewProps {
   contacts: Contact[];
   customOrganizations: string[];
-  customDepartments: string[];
   searchQuery: string;
   onAddOrganization: (name: string) => void;
   onRenameOrganization: (oldName: string, newName: string) => void;
   onDeleteOrganization: (name: string) => void;
   onOpenOrganizationContacts: (name: string) => void;
   onOpenOrganizationPdf: (name: string) => void;
-  onAddDepartment: (name: string) => void;
-  onRenameDepartment: (oldName: string, newName: string) => void;
-  onDeleteDepartment: (name: string) => void;
-  onOpenDepartmentContacts: (name: string) => void;
-  onOpenDepartmentPdf: (name: string) => void;
 }
 
-type StructureTab = 'organizations' | 'departments';
-
-export const DepartmentsView: React.FC<DepartmentsViewProps> = ({
+export const OrganizationsView: React.FC<OrganizationsViewProps> = ({
   contacts,
   customOrganizations,
-  customDepartments,
   searchQuery,
   onAddOrganization,
   onRenameOrganization,
   onDeleteOrganization,
   onOpenOrganizationContacts,
   onOpenOrganizationPdf,
-  onAddDepartment,
-  onRenameDepartment,
-  onDeleteDepartment,
-  onOpenDepartmentContacts,
-  onOpenDepartmentPdf,
 }) => {
-  const [activeTab, setActiveTab] = useState<StructureTab>('organizations');
   const [newName, setNewName] = useState('');
   const [editingItem, setEditingItem] = useState<string | null>(null);
   const [editingValue, setEditingValue] = useState('');
@@ -57,15 +41,13 @@ export const DepartmentsView: React.FC<DepartmentsViewProps> = ({
   const organizationStats = useMemo(() => {
     const map = new Map<
       string,
-      { name: string; active: number; archived: number; subCount: number; withExt: number }
+      { name: string; active: number; archived: number; withExt: number; withManager: number }
     >();
-    const orgDepts = new Map<string, Set<string>>();
 
     for (const o of customOrganizations) {
       const clean = o.trim();
       if (clean && !map.has(clean)) {
-        map.set(clean, { name: clean, active: 0, archived: 0, subCount: 0, withExt: 0 });
-        orgDepts.set(clean, new Set());
+        map.set(clean, { name: clean, active: 0, archived: 0, withExt: 0, withManager: 0 });
       }
     }
 
@@ -73,22 +55,16 @@ export const DepartmentsView: React.FC<DepartmentsViewProps> = ({
       const org = c.organization.trim();
       if (!org) continue;
       if (!map.has(org)) {
-        map.set(org, { name: org, active: 0, archived: 0, subCount: 0, withExt: 0 });
-        orgDepts.set(org, new Set());
+        map.set(org, { name: org, active: 0, archived: 0, withExt: 0, withManager: 0 });
       }
       const stat = map.get(org)!;
-      if (c.department.trim()) orgDepts.get(org)!.add(c.department.trim());
       if (c.isArchived) {
         stat.archived++;
       } else {
         stat.active++;
-        if (c.extension) stat.withExt++;
+        if (c.extension.trim()) stat.withExt++;
+        if (c.officeManager.trim() && c.officeManager.trim() !== '—') stat.withManager++;
       }
-    }
-
-    for (const [org, depts] of orgDepts.entries()) {
-      const stat = map.get(org);
-      if (stat) stat.subCount = depts.size;
     }
 
     const q = normalizePersian(searchQuery);
@@ -97,61 +73,13 @@ export const DepartmentsView: React.FC<DepartmentsViewProps> = ({
       .sort((a, b) => b.active - a.active || a.name.localeCompare(b.name, 'fa'));
   }, [contacts, customOrganizations, searchQuery]);
 
-  const departmentStats = useMemo(() => {
-    const map = new Map<
-      string,
-      { name: string; active: number; archived: number; subCount: number; withExt: number }
-    >();
-    const deptOrgs = new Map<string, Set<string>>();
-
-    for (const d of customDepartments) {
-      const clean = d.trim();
-      if (clean && !map.has(clean)) {
-        map.set(clean, { name: clean, active: 0, archived: 0, subCount: 0, withExt: 0 });
-        deptOrgs.set(clean, new Set());
-      }
-    }
-
-    for (const c of contacts) {
-      const dept = (c.department || 'عمومی').trim();
-      if (!map.has(dept)) {
-        map.set(dept, { name: dept, active: 0, archived: 0, subCount: 0, withExt: 0 });
-        deptOrgs.set(dept, new Set());
-      }
-      const stat = map.get(dept)!;
-      if (c.organization.trim()) deptOrgs.get(dept)!.add(c.organization.trim());
-      if (c.isArchived) {
-        stat.archived++;
-      } else {
-        stat.active++;
-        if (c.extension) stat.withExt++;
-      }
-    }
-
-    for (const [dept, orgs] of deptOrgs.entries()) {
-      const stat = map.get(dept);
-      if (stat) stat.subCount = orgs.size;
-    }
-
-    const q = normalizePersian(searchQuery);
-    return Array.from(map.values())
-      .filter((item) => !q || normalizePersian(item.name).includes(q))
-      .sort((a, b) => b.active - a.active || a.name.localeCompare(b.name, 'fa'));
-  }, [contacts, customDepartments, searchQuery]);
-
-  const isOrgTab = activeTab === 'organizations';
-  const items = isOrgTab ? organizationStats : departmentStats;
-  const maxActive = Math.max(1, ...items.map((d) => d.active));
+  const maxActive = Math.max(1, ...organizationStats.map((d) => d.active));
 
   const handleCreate = (e: React.FormEvent) => {
     e.preventDefault();
     const trimmed = newName.trim();
     if (!trimmed) return;
-    if (isOrgTab) {
-      onAddOrganization(trimmed);
-    } else {
-      onAddDepartment(trimmed);
-    }
+    onAddOrganization(trimmed);
     setNewName('');
   };
 
@@ -161,87 +89,30 @@ export const DepartmentsView: React.FC<DepartmentsViewProps> = ({
       setEditingItem(null);
       return;
     }
-    if (isOrgTab) {
-      onRenameOrganization(oldName, trimmed);
-    } else {
-      onRenameDepartment(oldName, trimmed);
-    }
+    onRenameOrganization(oldName, trimmed);
     setEditingItem(null);
-  };
-
-  const handleConfirmDelete = (name: string) => {
-    if (isOrgTab) {
-      onDeleteOrganization(name);
-    } else {
-      onDeleteDepartment(name);
-    }
-    setConfirmDeleteItem(null);
   };
 
   return (
     <div className="space-y-6">
-      {/* Header & Segmented Switch + Create Form */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-4">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div>
-            <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">
-              مدیریت سازمان‌ها و واحدهای سازمانی
-            </h2>
-            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-              ساختار سازمان‌ها و زیرواحدها را مدیریت کنید، مخاطبین هر بخش را ببینید یا مستقیماً گزارش PDF هر سازمان و واحد را دریافت کنید.
-            </p>
-          </div>
-
-          <div className="inline-flex items-center p-1 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200/70 dark:border-slate-700 self-start lg:self-auto shrink-0">
-            <button
-              type="button"
-              onClick={() => {
-                setActiveTab('organizations');
-                setEditingItem(null);
-                setConfirmDeleteItem(null);
-              }}
-              className={`inline-flex items-center gap-2 h-8 px-3.5 rounded-md text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
-                isOrgTab
-                  ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-xs'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
-              }`}
-            >
-              <Landmark className="w-3.5 h-3.5" />
-              <span>سازمان‌ها ({toPersianDigits(organizationStats.length)})</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setActiveTab('departments');
-                setEditingItem(null);
-                setConfirmDeleteItem(null);
-              }}
-              className={`inline-flex items-center gap-2 h-8 px-3.5 rounded-md text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
-                !isOrgTab
-                  ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-xs'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
-              }`}
-            >
-              <Building2 className="w-3.5 h-3.5" />
-              <span>واحدهای سازمانی ({toPersianDigits(departmentStats.length)})</span>
-            </button>
-          </div>
+      {/* Header & Create Organization Form */}
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div>
+          <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">
+            مدیریت سازمان‌ها و توزیع مخاطبین
+          </h2>
+          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+            سازمان‌ها و ادارات جدید تعریف کنید، نام آن‌ها را یکجا ویرایش کنید، مخاطبین هر سازمان را ببینید یا مستقیماً گزارش PDF آن را دریافت کنید.
+          </p>
         </div>
 
-        <form
-          onSubmit={handleCreate}
-          className="pt-4 border-t border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5"
-        >
+        <form onSubmit={handleCreate} className="flex items-center gap-2 shrink-0">
           <input
             type="text"
             value={newName}
             onChange={(e) => setNewName(e.target.value)}
-            placeholder={
-              isOrgTab
-                ? 'نام سازمان یا اداره جدید (مثلاً شهرداری منطقه ۲)...'
-                : 'نام واحد سازمانی جدید (مثلاً حراست، بازرسی)...'
-            }
-            className="h-9 flex-1 max-w-md px-3.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-sm text-slate-900 dark:text-slate-100 focus:border-blue-500 outline-none"
+            placeholder="نام سازمان یا اداره جدید..."
+            className="h-9 w-56 sm:w-64 px-3.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-sm text-slate-900 dark:text-slate-100 focus:border-blue-500 outline-none"
           />
           <button
             type="submit"
@@ -249,27 +120,25 @@ export const DepartmentsView: React.FC<DepartmentsViewProps> = ({
             className="inline-flex items-center justify-center gap-1.5 h-9 px-4 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-40 text-white text-xs font-medium transition-colors whitespace-nowrap cursor-pointer disabled:cursor-not-allowed"
           >
             <Plus className="w-4 h-4" />
-            <span>{isOrgTab ? 'افزودن سازمان' : 'افزودن واحد'}</span>
+            <span>افزودن سازمان</span>
           </button>
         </form>
       </div>
 
       {/* Visual Distribution Chart */}
-      {items.length > 0 && (
+      {organizationStats.length > 0 && (
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6">
           <div className="flex items-center justify-between mb-5">
             <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-              {isOrgTab
-                ? 'نمودار فراوانی مخاطبین فعال بر اساس سازمان'
-                : 'نمودار فراوانی مخاطبین فعال بر اساس واحد سازمانی'}
+              نمودار فراوانی مخاطبین فعال بر اساس سازمان
             </h3>
             <span className="text-xs text-slate-400 dark:text-slate-500 tabular-nums">
-              {toPersianDigits(items.length)} {isOrgTab ? 'سازمان' : 'واحد'}
+              {toPersianDigits(organizationStats.length)} سازمان
             </span>
           </div>
 
           <div className="space-y-3.5">
-            {items.map((item) => {
+            {organizationStats.map((item) => {
               const pct = Math.round((item.active / maxActive) * 100);
               return (
                 <div
@@ -278,11 +147,7 @@ export const DepartmentsView: React.FC<DepartmentsViewProps> = ({
                 >
                   <button
                     type="button"
-                    onClick={() =>
-                      isOrgTab
-                        ? onOpenOrganizationContacts(item.name)
-                        : onOpenDepartmentContacts(item.name)
-                    }
+                    onClick={() => onOpenOrganizationContacts(item.name)}
                     className="col-span-5 sm:col-span-3 text-right text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-200 hover:text-blue-600 dark:hover:text-blue-400 truncate cursor-pointer transition-colors"
                   >
                     {item.name}
@@ -304,15 +169,13 @@ export const DepartmentsView: React.FC<DepartmentsViewProps> = ({
       )}
 
       {/* Cards Grid */}
-      {items.length === 0 ? (
+      {organizationStats.length === 0 ? (
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl py-14 px-6 text-center text-sm text-slate-500 dark:text-slate-400">
-          {isOrgTab
-            ? 'هنوز سازمانی ثبت نشده است؛ از کادر بالا نخستین سازمان را اضافه کنید.'
-            : 'هنوز واحد سازمانی ثبت نشده است؛ از کادر بالا نخستین واحد را اضافه کنید.'}
+          هنوز سازمانی ثبت نشده است؛ از کادر بالا نخستین سازمان را اضافه کنید.
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-          {items.map((item) => {
+          {organizationStats.map((item) => {
             const isEditing = editingItem === item.name;
             const isConfirmingDelete = confirmDeleteItem === item.name;
 
@@ -325,11 +188,7 @@ export const DepartmentsView: React.FC<DepartmentsViewProps> = ({
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex items-center gap-2.5 min-w-0 flex-1">
                       <div className="w-9 h-9 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 flex items-center justify-center shrink-0">
-                        {isOrgTab ? (
-                          <Landmark className="w-4 h-4" />
-                        ) : (
-                          <Building2 className="w-4 h-4" />
-                        )}
+                        <Landmark className="w-4 h-4" />
                       </div>
                       {isEditing ? (
                         <div className="flex items-center gap-1.5 flex-1 min-w-0">
@@ -382,16 +241,14 @@ export const DepartmentsView: React.FC<DepartmentsViewProps> = ({
                         >
                           <Edit3 className="w-3.5 h-3.5" />
                         </button>
-                        {(isOrgTab || item.name !== 'عمومی') && (
-                          <button
-                            type="button"
-                            onClick={() => setConfirmDeleteItem(item.name)}
-                            className="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:text-red-400 dark:hover:bg-red-950/50 transition-colors cursor-pointer"
-                            title="حذف"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        )}
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteItem(item.name)}
+                          className="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:text-red-400 dark:hover:bg-red-950/50 transition-colors cursor-pointer"
+                          title="حذف سازمان"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
                       </div>
                     )}
                   </div>
@@ -400,11 +257,13 @@ export const DepartmentsView: React.FC<DepartmentsViewProps> = ({
                   <div className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500 dark:text-slate-400 tabular-nums">
                     <span>{toPersianDigits(item.active)} مخاطب فعال</span>
                     <span aria-hidden="true">·</span>
-                    <span>
-                      {toPersianDigits(item.subCount)} {isOrgTab ? 'واحد' : 'سازمان'}
-                    </span>
-                    <span aria-hidden="true">·</span>
                     <span>{toPersianDigits(item.withExt)} داخلی</span>
+                    {item.withManager > 0 && (
+                      <>
+                        <span aria-hidden="true">·</span>
+                        <span>{toPersianDigits(item.withManager)} مسئول دفتر</span>
+                      </>
+                    )}
                     {item.archived > 0 && (
                       <>
                         <span aria-hidden="true">·</span>
@@ -417,9 +276,7 @@ export const DepartmentsView: React.FC<DepartmentsViewProps> = ({
                 {isConfirmingDelete ? (
                   <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2 text-xs">
                     <span className="text-red-600 dark:text-red-400">
-                      {isOrgTab
-                        ? 'نام سازمان از مخاطبین پاک شود؟'
-                        : 'مخاطبین به «عمومی» منتقل شوند؟'}
+                      نام سازمان از مخاطبین پاک شود؟
                     </span>
                     <div className="flex items-center gap-1.5 shrink-0">
                       <button
@@ -431,7 +288,10 @@ export const DepartmentsView: React.FC<DepartmentsViewProps> = ({
                       </button>
                       <button
                         type="button"
-                        onClick={() => handleConfirmDelete(item.name)}
+                        onClick={() => {
+                          onDeleteOrganization(item.name);
+                          setConfirmDeleteItem(null);
+                        }}
                         className="px-2.5 py-1 rounded bg-red-600 text-white font-medium cursor-pointer"
                       >
                         حذف
@@ -442,11 +302,7 @@ export const DepartmentsView: React.FC<DepartmentsViewProps> = ({
                   <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
                     <button
                       type="button"
-                      onClick={() =>
-                        isOrgTab
-                          ? onOpenOrganizationPdf(item.name)
-                          : onOpenDepartmentPdf(item.name)
-                      }
+                      onClick={() => onOpenOrganizationPdf(item.name)}
                       className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 transition-colors cursor-pointer"
                     >
                       <FileText className="w-3.5 h-3.5" />
@@ -455,11 +311,7 @@ export const DepartmentsView: React.FC<DepartmentsViewProps> = ({
 
                     <button
                       type="button"
-                      onClick={() =>
-                        isOrgTab
-                          ? onOpenOrganizationContacts(item.name)
-                          : onOpenDepartmentContacts(item.name)
-                      }
+                      onClick={() => onOpenOrganizationContacts(item.name)}
                       className="inline-flex items-center gap-1.5 text-xs font-medium text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
                     >
                       <span>مشاهده مخاطبین</span>

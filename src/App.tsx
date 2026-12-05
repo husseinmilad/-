@@ -16,7 +16,6 @@ import {
   loadTheme,
   mergeContactsFromBackup,
   saveContacts,
-  saveDepartments,
   saveOrganizations,
   saveTheme,
 } from './utils/storage';
@@ -32,7 +31,7 @@ import { TopBar } from './components/TopBar';
 import { ContactListView } from './components/ContactListView';
 import { ContactDetailPanel } from './components/ContactDetailPanel';
 import { ContactFormModal } from './components/ContactFormModal';
-import { DepartmentsView } from './components/DepartmentsView';
+import { OrganizationsView } from './components/OrganizationsView';
 import { PdfInitialFilters, PdfReportView } from './components/PdfReportView';
 import { ExcelHubView } from './components/ExcelHubView';
 import { BackupRestoreView } from './components/BackupRestoreView';
@@ -44,9 +43,6 @@ export default function App() {
   const [customOrganizations, setCustomOrganizations] = useState<string[]>(
     initialLoaded.customOrganizations
   );
-  const [customDepartments, setCustomDepartments] = useState<string[]>(
-    initialLoaded.customDepartments
-  );
   const [lastBackupAt, setLastBackupAt] = useState<string | null>(
     initialLoaded.lastBackupAt
   );
@@ -56,12 +52,11 @@ export default function App() {
   const [activeSection, setActiveSection] = useState<NavSection>('contacts');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedOrganization, setSelectedOrganization] = useState<string>('all');
-  const [selectedDepartment, setSelectedDepartment] = useState<string>('all');
   const [sortBy, setSortBy] = useState<SortOption>('name');
   const [viewMode, setViewMode] = useState<ViewMode>('table');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  // Pre-filled filters when jumping from a list/org/dept into PDF Report Builder
+  // Pre-filled filters when jumping from a list/org into PDF Report Builder
   const [pdfInitialFilters, setPdfInitialFilters] = useState<PdfInitialFilters | null>(
     null
   );
@@ -89,7 +84,7 @@ export default function App() {
     setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
 
-  // Persist contacts, organizations & departments
+  // Persist contacts & organizations
   useEffect(() => {
     saveContacts(contacts);
   }, [contacts]);
@@ -97,10 +92,6 @@ export default function App() {
   useEffect(() => {
     saveOrganizations(customOrganizations);
   }, [customOrganizations]);
-
-  useEffect(() => {
-    saveDepartments(customDepartments);
-  }, [customDepartments]);
 
   // Sync Tailwind v4 `.dark` class on <html>
   useEffect(() => {
@@ -113,7 +104,7 @@ export default function App() {
     saveTheme(theme);
   }, [theme]);
 
-  // Merged lists of all organizations and departments
+  // Merged list of all organizations
   const allOrganizations = useMemo(() => {
     const set = new Set<string>();
     for (const o of customOrganizations) {
@@ -124,17 +115,6 @@ export default function App() {
     }
     return Array.from(set).sort((a, b) => a.localeCompare(b, 'fa'));
   }, [contacts, customOrganizations]);
-
-  const allDepartments = useMemo(() => {
-    const set = new Set<string>();
-    for (const d of customDepartments) {
-      if (d.trim()) set.add(d.trim());
-    }
-    for (const c of contacts) {
-      if (c.department.trim()) set.add(c.department.trim());
-    }
-    return Array.from(set).sort((a, b) => a.localeCompare(b, 'fa'));
-  }, [contacts, customDepartments]);
 
   const counts = useMemo(() => {
     let active = 0;
@@ -158,9 +138,8 @@ export default function App() {
       archived,
       withExtension,
       organizations: allOrganizations.length,
-      departments: allDepartments.length,
     };
-  }, [contacts, allOrganizations, allDepartments]);
+  }, [contacts, allOrganizations]);
 
   const hasSampleData = useMemo(() => contacts.some((c) => c.isSample), [contacts]);
 
@@ -182,15 +161,12 @@ export default function App() {
         return false;
       }
 
-      if (selectedDepartment !== 'all' && c.department !== selectedDepartment) {
-        return false;
-      }
-
       if (!normQuery) return true;
 
       if (normalizePersian(c.fullName).includes(normQuery)) return true;
       if (normalizePersian(c.organization).includes(normQuery)) return true;
-      if (normalizePersian(c.department).includes(normQuery)) return true;
+      if (normalizePersian(c.officeManager).includes(normQuery)) return true;
+      if (normalizePersian(c.address).includes(normQuery)) return true;
       if (normalizePersian(c.jobTitle).includes(normQuery)) return true;
       if (c.extension && normalizePersian(c.extension).includes(normQuery)) return true;
       if (
@@ -215,13 +191,7 @@ export default function App() {
           b.organization || 'zzz',
           'fa'
         );
-        if (orgCmp !== 0) return orgCmp;
-        const deptCmp = (a.department || '').localeCompare(b.department || '', 'fa');
-        return deptCmp !== 0 ? deptCmp : a.fullName.localeCompare(b.fullName, 'fa');
-      }
-      if (sortBy === 'department') {
-        const cmp = (a.department || '').localeCompare(b.department || '', 'fa');
-        return cmp !== 0 ? cmp : a.fullName.localeCompare(b.fullName, 'fa');
+        return orgCmp !== 0 ? orgCmp : a.fullName.localeCompare(b.fullName, 'fa');
       }
       if (sortBy === 'extension') {
         const extA = a.extension ? Number(a.extension) : Number.MAX_SAFE_INTEGER;
@@ -236,14 +206,7 @@ export default function App() {
       }
       return a.fullName.localeCompare(b.fullName, 'fa');
     });
-  }, [
-    contacts,
-    activeSection,
-    selectedOrganization,
-    selectedDepartment,
-    searchQuery,
-    sortBy,
-  ]);
+  }, [contacts, activeSection, selectedOrganization, searchQuery, sortBy]);
 
   const selectedContact = useMemo(
     () => contacts.find((c) => c.id === selectedContactId) || null,
@@ -267,7 +230,8 @@ export default function App() {
     id?: string;
     fullName: string;
     organization: string;
-    department: string;
+    officeManager: string;
+    address: string;
     jobTitle: string;
     extension: string;
     phones: PhoneEntry[];
@@ -279,9 +243,6 @@ export default function App() {
     if (data.organization && !customOrganizations.includes(data.organization)) {
       setCustomOrganizations((prev) => [...prev, data.organization]);
     }
-    if (data.department && !customDepartments.includes(data.department)) {
-      setCustomDepartments((prev) => [...prev, data.department]);
-    }
 
     if (data.id) {
       setContacts((prev) =>
@@ -291,7 +252,8 @@ export default function App() {
                 ...c,
                 fullName: data.fullName,
                 organization: data.organization,
-                department: data.department,
+                officeManager: data.officeManager,
+                address: data.address,
                 jobTitle: data.jobTitle,
                 extension: data.extension,
                 phones: data.phones,
@@ -308,7 +270,8 @@ export default function App() {
         id: createId('ct'),
         fullName: data.fullName,
         organization: data.organization,
-        department: data.department,
+        officeManager: data.officeManager,
+        address: data.address,
         jobTitle: data.jobTitle,
         extension: data.extension,
         phones: data.phones,
@@ -468,49 +431,6 @@ export default function App() {
     notify(`سازمان «${name}» حذف شد.`, 'info');
   };
 
-  // Department management
-  const handleAddDepartment = (name: string) => {
-    if (allDepartments.some((d) => normalizePersian(d) === normalizePersian(name))) {
-      notify('واحد سازمانی با این نام از قبل وجود دارد.', 'warning');
-      return;
-    }
-    setCustomDepartments((prev) => [...prev, name]);
-    notify(`واحد «${name}» ایجاد شد.`);
-  };
-
-  const handleRenameDepartment = (oldName: string, newName: string) => {
-    setCustomDepartments((prev) => {
-      const updated = prev.map((d) => (d === oldName ? newName : d));
-      return Array.from(new Set(updated));
-    });
-    setContacts((prev) =>
-      prev.map((c) =>
-        c.department === oldName
-          ? { ...c, department: newName, updatedAt: new Date().toISOString() }
-          : c
-      )
-    );
-    if (selectedDepartment === oldName) {
-      setSelectedDepartment(newName);
-    }
-    notify(`نام واحد از «${oldName}» به «${newName}» تغییر یافت.`);
-  };
-
-  const handleDeleteDepartment = (name: string) => {
-    setCustomDepartments((prev) => prev.filter((d) => d !== name));
-    setContacts((prev) =>
-      prev.map((c) =>
-        c.department === name
-          ? { ...c, department: 'عمومی', updatedAt: new Date().toISOString() }
-          : c
-      )
-    );
-    if (selectedDepartment === name) {
-      setSelectedDepartment('all');
-    }
-    notify(`واحد «${name}» حذف و مخاطبین آن به «عمومی» منتقل شدند.`, 'info');
-  };
-
   // Excel import / quick export
   const handleCommitExcelImport = (
     incoming: Contact[],
@@ -526,13 +446,10 @@ export default function App() {
     setContacts(nextContacts);
 
     const newOrgs = new Set(customOrganizations);
-    const newDepts = new Set(customDepartments);
     for (const c of incoming) {
       if (c.organization?.trim()) newOrgs.add(c.organization.trim());
-      if (c.department && c.department !== 'عمومی') newDepts.add(c.department);
     }
     setCustomOrganizations(Array.from(newOrgs));
-    setCustomDepartments(Array.from(newDepts));
 
     notify(
       `${toPersianDigits(report.added)} مخاطب جدید از اکسل وارد شد.`,
@@ -545,6 +462,8 @@ export default function App() {
     if (visibleContacts.length === 0) return;
     exportContactsToExcel(visibleContacts, {
       includeJobTitle: true,
+      includeOfficeManager: true,
+      includeAddress: true,
       includeExtension: true,
       includeNotes: true,
       includeStatus: activeSection === 'archive',
@@ -559,7 +478,6 @@ export default function App() {
   const handleOpenPdfForCurrentList = () => {
     setPdfInitialFilters({
       organization: selectedOrganization,
-      department: selectedDepartment,
       scope:
         activeSection === 'archive'
           ? 'archived'
@@ -573,7 +491,7 @@ export default function App() {
 
   // Backup / Restore / Cleanup
   const handleDownloadBackup = () => {
-    const ts = createBackupFile(contacts, allOrganizations, allDepartments);
+    const ts = createBackupFile(contacts, allOrganizations);
     setLastBackupAt(ts);
     notify('فایل پشتیبان کامل (JSON) با موفقیت دانلود شد.');
   };
@@ -582,13 +500,10 @@ export default function App() {
     if (mode === 'replace') {
       setContacts(snapshot.contacts);
       const orgs = new Set(snapshot.customOrganizations || []);
-      const depts = new Set(snapshot.customDepartments);
       snapshot.contacts.forEach((c) => {
         if (c.organization) orgs.add(c.organization);
-        if (c.department) depts.add(c.department);
       });
       setCustomOrganizations(Array.from(orgs));
-      setCustomDepartments(Array.from(depts));
       setSelectedContactId(null);
       notify(
         `بازیابی کامل انجام شد (${toPersianDigits(snapshot.contacts.length)} مخاطب).`
@@ -603,13 +518,10 @@ export default function App() {
         ...customOrganizations,
         ...(snapshot.customOrganizations || []),
       ]);
-      const depts = new Set([...customDepartments, ...snapshot.customDepartments]);
       snapshot.contacts.forEach((c) => {
         if (c.organization) orgs.add(c.organization);
-        if (c.department) depts.add(c.department);
       });
       setCustomOrganizations(Array.from(orgs));
-      setCustomDepartments(Array.from(depts));
       notify(
         `ادغام هوشمند انجام شد: ${toPersianDigits(addedCount)} جدید، ${toPersianDigits(
           updatedCount
@@ -623,21 +535,17 @@ export default function App() {
     setContacts(remaining);
     if (remaining.length === 0) {
       setCustomOrganizations([]);
-      setCustomDepartments([]);
     }
     setSelectedContactId(null);
     setSelectedOrganization('all');
-    setSelectedDepartment('all');
     notify('داده‌های نمونه اولیه با موفقیت پاکسازی شدند.', 'info');
   };
 
   const handleResetAllData = () => {
     setContacts([]);
     setCustomOrganizations([]);
-    setCustomDepartments([]);
     setSelectedContactId(null);
     setSelectedOrganization('all');
-    setSelectedDepartment('all');
     notify('تمام اطلاعات دفترچه تلفن پاکسازی شد.', 'warning');
   };
 
@@ -645,7 +553,6 @@ export default function App() {
     setActiveSection(section);
     if (section !== 'contacts') {
       setSelectedOrganization('all');
-      setSelectedDepartment('all');
     }
     if (section === 'pdf') {
       setPdfInitialFilters(null);
@@ -671,7 +578,7 @@ export default function App() {
         counts={{
           active: counts.active,
           starred: counts.starred,
-          departments: counts.organizations + counts.departments,
+          organizations: counts.organizations,
           archived: counts.archived,
         }}
         theme={theme}
@@ -685,7 +592,6 @@ export default function App() {
         <TopBar
           activeSection={activeSection}
           selectedOrganizationFilter={selectedOrganization}
-          selectedDepartmentFilter={selectedDepartment}
           searchQuery={searchQuery}
           onSearchChange={handleSearchChange}
           onOpenNewContact={() => {
@@ -705,16 +611,12 @@ export default function App() {
               totalStats={{
                 activeCount: counts.active,
                 organizationsCount: counts.organizations,
-                departmentsCount: counts.departments,
                 withExtensionCount: counts.withExtension,
                 archivedCount: counts.archived,
               }}
               organizations={allOrganizations}
               selectedOrganization={selectedOrganization}
               onSelectOrganization={setSelectedOrganization}
-              departments={allDepartments}
-              selectedDepartment={selectedDepartment}
-              onSelectDepartment={setSelectedDepartment}
               sortBy={sortBy}
               onSortChange={setSortBy}
               viewMode={viewMode}
@@ -741,43 +643,22 @@ export default function App() {
             />
           )}
 
-          {activeSection === 'departments' && (
-            <DepartmentsView
+          {activeSection === 'organizations' && (
+            <OrganizationsView
               contacts={contacts}
               customOrganizations={customOrganizations}
-              customDepartments={customDepartments}
               searchQuery={searchQuery}
               onAddOrganization={handleAddOrganization}
               onRenameOrganization={handleRenameOrganization}
               onDeleteOrganization={handleDeleteOrganization}
               onOpenOrganizationContacts={(orgName) => {
                 setSelectedOrganization(orgName);
-                setSelectedDepartment('all');
                 setSearchQuery('');
                 setActiveSection('contacts');
               }}
               onOpenOrganizationPdf={(orgName) => {
                 setPdfInitialFilters({
                   organization: orgName,
-                  department: 'all',
-                  scope: 'active',
-                  searchQuery: '',
-                });
-                setActiveSection('pdf');
-              }}
-              onAddDepartment={handleAddDepartment}
-              onRenameDepartment={handleRenameDepartment}
-              onDeleteDepartment={handleDeleteDepartment}
-              onOpenDepartmentContacts={(deptName) => {
-                setSelectedOrganization('all');
-                setSelectedDepartment(deptName);
-                setSearchQuery('');
-                setActiveSection('contacts');
-              }}
-              onOpenDepartmentPdf={(deptName) => {
-                setPdfInitialFilters({
-                  organization: 'all',
-                  department: deptName,
                   scope: 'active',
                   searchQuery: '',
                 });
@@ -790,7 +671,6 @@ export default function App() {
             <PdfReportView
               contacts={contacts}
               organizations={allOrganizations}
-              departments={allDepartments}
               initialFilters={pdfInitialFilters}
               onNotify={notify}
             />
@@ -800,7 +680,6 @@ export default function App() {
             <ExcelHubView
               contacts={contacts}
               organizations={allOrganizations}
-              departments={allDepartments}
               onCommitImport={handleCommitExcelImport}
               onNotify={notify}
             />
@@ -810,7 +689,6 @@ export default function App() {
             <BackupRestoreView
               contacts={contacts}
               organizations={allOrganizations}
-              departments={allDepartments}
               lastBackupAt={lastBackupAt}
               hasSampleData={hasSampleData}
               onDownloadBackup={handleDownloadBackup}
@@ -844,7 +722,6 @@ export default function App() {
         isOpen={isFormOpen}
         editingContact={editingContact}
         organizations={allOrganizations}
-        departments={allDepartments}
         onClose={() => {
           setIsFormOpen(false);
           setEditingContact(null);

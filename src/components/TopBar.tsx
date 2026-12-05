@@ -5,7 +5,6 @@ import { NavSection } from '../types';
 interface TopBarProps {
   activeSection: NavSection;
   selectedOrganizationFilter: string;
-  selectedDepartmentFilter: string;
   searchQuery: string;
   onSearchChange: (val: string) => void;
   onOpenNewContact: () => void;
@@ -15,7 +14,7 @@ interface TopBarProps {
 const SECTION_TITLES: Record<NavSection, string> = {
   contacts: 'دفترچه تلفن',
   starred: 'مخاطبین برگزیده',
-  departments: 'سازمان‌ها و واحدها',
+  organizations: 'سازمان‌ها',
   archive: 'بایگانی شماره‌ها',
   pdf: 'گزارش گرافیکی PDF',
   excel: 'ورود و خروج اکسل',
@@ -25,7 +24,6 @@ const SECTION_TITLES: Record<NavSection, string> = {
 export const TopBar: React.FC<TopBarProps> = ({
   activeSection,
   selectedOrganizationFilter,
-  selectedDepartmentFilter,
   searchQuery,
   onSearchChange,
   onOpenNewContact,
@@ -66,16 +64,8 @@ export const TopBar: React.FC<TopBarProps> = ({
           {activeSection === 'contacts' && selectedOrganizationFilter !== 'all' && (
             <>
               <span className="text-slate-300 dark:text-slate-600 font-normal">/</span>
-              <span className="text-blue-600 dark:text-blue-400 font-medium truncate max-w-[120px] sm:max-w-[170px]">
+              <span className="text-blue-600 dark:text-blue-400 font-medium truncate max-w-[150px] sm:max-w-[220px]">
                 {selectedOrganizationFilter}
-              </span>
-            </>
-          )}
-          {activeSection === 'contacts' && selectedDepartmentFilter !== 'all' && (
-            <>
-              <span className="text-slate-300 dark:text-slate-600 font-normal">/</span>
-              <span className="text-slate-600 dark:text-slate-300 font-medium truncate max-w-[120px] sm:max-w-[160px]">
-                {selectedDepartmentFilter}
               </span>
             </>
           )}
@@ -91,7 +81,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             type="text"
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
-            placeholder="جستجوی سریع نام، سازمان، واحد سازمانی، سمت، شماره یا داخلی..."
+            placeholder="جستجوی سریع نام، سازمان، مسئول دفتر، آدرس، سمت، شماره یا داخلی..."
             className="w-full h-10 pr-10 pl-10 rounded-lg bg-slate-100/90 dark:bg-slate-800/90 border border-transparent focus:border-blue-500 focus:bg-white dark:focus:bg-slate-900 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 outline-none transition-all"
           />
           {searchQuery ? (

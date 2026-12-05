@@ -1,33 +1,26 @@
 import { BackupSnapshot, Contact, PhoneEntry, PhoneType } from '../types';
-import {
-  SAMPLE_CONTACTS,
-  SAMPLE_DEPARTMENTS,
-  SAMPLE_ORGANIZATIONS,
-} from '../data/sampleContacts';
+import { SAMPLE_CONTACTS, SAMPLE_ORGANIZATIONS } from '../data/sampleContacts';
 import { createId, normalizePersian, normalizePhoneDigits } from './persian';
 
 const STORAGE_KEY_CONTACTS = 'telefon_nama_contacts_v1';
 const STORAGE_KEY_ORGANIZATIONS = 'telefon_nama_organizations_v1';
-const STORAGE_KEY_DEPARTMENTS = 'telefon_nama_departments_v1';
 const STORAGE_KEY_THEME = 'telefon_nama_theme_v1';
 const STORAGE_KEY_LAST_BACKUP = 'telefon_nama_last_backup_v1';
 
-export const CURRENT_SCHEMA_VERSION = 2;
+export const CURRENT_SCHEMA_VERSION = 3;
 
 export interface LoadedState {
   contacts: Contact[];
   customOrganizations: string[];
-  customDepartments: string[];
   lastBackupAt: string | null;
 }
 
-const SAMPLE_ORG_BY_ID = new Map(SAMPLE_CONTACTS.map((c) => [c.id, c.organization]));
+const SAMPLE_BY_ID = new Map(SAMPLE_CONTACTS.map((c) => [c.id, c]));
 
 export function loadAppState(): LoadedState {
   try {
     const rawContacts = localStorage.getItem(STORAGE_KEY_CONTACTS);
     const rawOrganizations = localStorage.getItem(STORAGE_KEY_ORGANIZATIONS);
-    const rawDepartments = localStorage.getItem(STORAGE_KEY_DEPARTMENTS);
     const lastBackupAt = localStorage.getItem(STORAGE_KEY_LAST_BACKUP);
 
     if (rawContacts === null) {
@@ -36,26 +29,52 @@ export function loadAppState(): LoadedState {
         STORAGE_KEY_ORGANIZATIONS,
         JSON.stringify(SAMPLE_ORGANIZATIONS)
       );
-      localStorage.setItem(STORAGE_KEY_DEPARTMENTS, JSON.stringify(SAMPLE_DEPARTMENTS));
       return {
         contacts: SAMPLE_CONTACTS,
         customOrganizations: SAMPLE_ORGANIZATIONS,
-        customDepartments: SAMPLE_DEPARTMENTS,
         lastBackupAt: null,
       };
     }
 
     const parsedContacts = JSON.parse(rawContacts);
     const contacts: Contact[] = Array.isArray(parsedContacts)
-      ? parsedContacts.map((c: Contact) => ({
-          ...c,
-          organization:
-            typeof c.organization === 'string' && c.organization.trim()
-              ? c.organization
-              : c.isSample && SAMPLE_ORG_BY_ID.has(c.id)
-              ? SAMPLE_ORG_BY_ID.get(c.id) || ''
-              : '',
-        }))
+      ? parsedContacts.map((raw: Record<string, unknown>) => {
+          const id = typeof raw.id === 'string' ? raw.id : createId('ct');
+          const sampleRef = Boolean(raw.isSample) ? SAMPLE_BY_ID.get(id) : undefined;
+          const organization =
+            typeof raw.organization === 'string' && raw.organization.trim()
+              ? raw.organization.trim()
+              : sampleRef?.organization ||
+                (typeof raw.department === 'string' && raw.department.trim() && raw.department !== 'عمومی'
+                  ? raw.department.trim()
+                  : '');
+          const officeManager =
+            typeof raw.officeManager === 'string'
+              ? raw.officeManager
+              : sampleRef?.officeManager || '';
+          const address =
+            typeof raw.address === 'string'
+              ? raw.address
+              : sampleRef?.address || '';
+
+          return {
+            id,
+            fullName: typeof raw.fullName === 'string' ? raw.fullName : '',
+            organization,
+            officeManager,
+            address,
+            jobTitle: typeof raw.jobTitle === 'string' ? raw.jobTitle : '',
+            extension: typeof raw.extension === 'string' ? raw.extension : '',
+            phones: Array.isArray(raw.phones) ? (raw.phones as PhoneEntry[]) : [],
+            notes: Array.isArray(raw.notes) ? (raw.notes as Contact['notes']) : [],
+            isStarred: Boolean(raw.isStarred),
+            isArchived: Boolean(raw.isArchived),
+            archivedAt: typeof raw.archivedAt === 'string' ? raw.archivedAt : undefined,
+            createdAt: typeof raw.createdAt === 'string' ? raw.createdAt : new Date().toISOString(),
+            updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : new Date().toISOString(),
+            isSample: Boolean(raw.isSample),
+          };
+        })
       : [];
 
     const parsedOrgs = rawOrganizations
@@ -63,19 +82,16 @@ export function loadAppState(): LoadedState {
       : contacts.some((c) => c.isSample)
       ? SAMPLE_ORGANIZATIONS
       : [];
-    const parsedDepts = rawDepartments ? JSON.parse(rawDepartments) : [];
 
     return {
       contacts,
       customOrganizations: Array.isArray(parsedOrgs) ? parsedOrgs : [],
-      customDepartments: Array.isArray(parsedDepts) ? parsedDepts : [],
       lastBackupAt,
     };
   } catch {
     return {
       contacts: SAMPLE_CONTACTS,
       customOrganizations: SAMPLE_ORGANIZATIONS,
-      customDepartments: SAMPLE_DEPARTMENTS,
       lastBackupAt: null,
     };
   }
@@ -92,14 +108,6 @@ export function saveContacts(contacts: Contact[]): void {
 export function saveOrganizations(organizations: string[]): void {
   try {
     localStorage.setItem(STORAGE_KEY_ORGANIZATIONS, JSON.stringify(organizations));
-  } catch {
-    // Ignore storage write failure
-  }
-}
-
-export function saveDepartments(departments: string[]): void {
-  try {
-    localStorage.setItem(STORAGE_KEY_DEPARTMENTS, JSON.stringify(departments));
   } catch {
     // Ignore storage write failure
   }
@@ -135,8 +143,7 @@ export function markBackupTimestamp(): string {
 
 export function createBackupFile(
   contacts: Contact[],
-  customOrganizations: string[],
-  customDepartments: string[]
+  customOrganizations: string[]
 ): string {
   const exportedAt = markBackupTimestamp();
   const snapshot: BackupSnapshot = {
@@ -145,7 +152,6 @@ export function createBackupFile(
     exportedAt,
     contacts,
     customOrganizations,
-    customDepartments,
   };
 
   const json = JSON.stringify(snapshot, null, 2);
@@ -216,11 +222,19 @@ function sanitizeContact(raw: unknown): Contact | null {
     .filter((n): n is NonNullable<typeof n> => n !== null);
 
   const nowIso = new Date().toISOString();
+  const organization =
+    typeof obj.organization === 'string' && obj.organization.trim()
+      ? obj.organization.trim()
+      : typeof obj.department === 'string' && obj.department.trim() && obj.department !== 'عمومی'
+      ? obj.department.trim()
+      : '';
+
   return {
     id: typeof obj.id === 'string' && obj.id ? obj.id : createId('ct'),
     fullName,
-    organization: typeof obj.organization === 'string' ? obj.organization.trim() : '',
-    department: typeof obj.department === 'string' ? obj.department.trim() : '',
+    organization,
+    officeManager: typeof obj.officeManager === 'string' ? obj.officeManager.trim() : '',
+    address: typeof obj.address === 'string' ? obj.address.trim() : '',
     jobTitle: typeof obj.jobTitle === 'string' ? obj.jobTitle.trim() : '',
     extension: typeof obj.extension === 'string' ? obj.extension.trim() : '',
     phones,
@@ -277,12 +291,6 @@ export function parseBackupJson(rawText: string): ParsedBackupResult {
         )
       : [];
 
-    const customDepartments = Array.isArray(parsed.customDepartments)
-      ? parsed.customDepartments.filter(
-          (d: unknown): d is string => typeof d === 'string' && d.trim().length > 0
-        )
-      : [];
-
     return {
       valid: true,
       snapshot: {
@@ -291,7 +299,6 @@ export function parseBackupJson(rawText: string): ParsedBackupResult {
         exportedAt: typeof parsed.exportedAt === 'string' ? parsed.exportedAt : new Date().toISOString(),
         contacts,
         customOrganizations,
-        customDepartments,
       },
     };
   } catch {
@@ -339,7 +346,8 @@ export function mergeContactsFromBackup(
       result[matchIndex] = {
         ...prev,
         organization: prev.organization || item.organization,
-        department: prev.department || item.department,
+        officeManager: prev.officeManager || item.officeManager,
+        address: prev.address || item.address,
         jobTitle: prev.jobTitle || item.jobTitle,
         extension: prev.extension || item.extension,
         phones: [...prev.phones, ...extraPhones],

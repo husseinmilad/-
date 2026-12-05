@@ -20,7 +20,7 @@ interface SidebarProps {
   counts: {
     active: number;
     starred: number;
-    departments: number;
+    organizations: number;
     archived: number;
   };
   theme: 'light' | 'dark';
@@ -52,10 +52,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
       count: counts.starred,
     },
     {
-      id: 'departments',
-      label: 'سازمان‌ها و واحدها',
+      id: 'organizations',
+      label: 'سازمان‌ها',
       icon: <Building2 className="w-[18px] h-[18px]" />,
-      count: counts.departments,
+      count: counts.organizations,
     },
     {
       id: 'archive',

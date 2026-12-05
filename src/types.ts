@@ -18,7 +18,8 @@ export interface Contact {
   id: string;
   fullName: string;
   organization: string;
-  department: string;
+  officeManager: string;
+  address: string;
   jobTitle: string;
   extension: string;
   phones: PhoneEntry[];
@@ -36,14 +37,13 @@ export interface BackupSnapshot {
   schemaVersion: number;
   exportedAt: string;
   contacts: Contact[];
-  customOrganizations?: string[];
-  customDepartments: string[];
+  customOrganizations: string[];
 }
 
 export type NavSection =
   | 'contacts'
   | 'starred'
-  | 'departments'
+  | 'organizations'
   | 'archive'
   | 'pdf'
   | 'excel'
@@ -51,7 +51,7 @@ export type NavSection =
 
 export type ViewMode = 'table' | 'grid';
 
-export type SortOption = 'name' | 'organization' | 'department' | 'extension' | 'newest';
+export type SortOption = 'name' | 'organization' | 'extension' | 'newest';
 
 export type ExcelColumnRole =
   | 'ignore'
@@ -59,7 +59,8 @@ export type ExcelColumnRole =
   | 'firstName'
   | 'lastName'
   | 'organization'
-  | 'department'
+  | 'officeManager'
+  | 'address'
   | 'jobTitle'
   | 'extension'
   | 'phone_mobile'

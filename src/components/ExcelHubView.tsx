@@ -27,7 +27,6 @@ import { toPersianDigits } from '../utils/persian';
 interface ExcelHubViewProps {
   contacts: Contact[];
   organizations: string[];
-  departments: string[];
   onCommitImport: (
     incoming: Contact[],
     strategy: DuplicateStrategy,
@@ -37,12 +36,11 @@ interface ExcelHubViewProps {
 }
 
 type ExcelTab = 'import' | 'export';
-type ExportScope = 'active' | 'organization' | 'department' | 'starred' | 'archived' | 'all';
+type ExportScope = 'active' | 'organization' | 'starred' | 'archived' | 'all';
 
 export const ExcelHubView: React.FC<ExcelHubViewProps> = ({
   contacts,
   organizations,
-  departments,
   onCommitImport,
   onNotify,
 }) => {
@@ -62,8 +60,9 @@ export const ExcelHubView: React.FC<ExcelHubViewProps> = ({
   // Export states
   const [exportScope, setExportScope] = useState<ExportScope>('active');
   const [exportOrg, setExportOrg] = useState<string>(organizations[0] || '');
-  const [exportDept, setExportDept] = useState<string>(departments[0] || '');
   const [includeJobTitle, setIncludeJobTitle] = useState(true);
+  const [includeOfficeManager, setIncludeOfficeManager] = useState(true);
+  const [includeAddress, setIncludeAddress] = useState(true);
   const [includeExtension, setIncludeExtension] = useState(true);
   const [includeNotes, setIncludeNotes] = useState(true);
   const [includeStatus, setIncludeStatus] = useState(false);
@@ -145,15 +144,13 @@ export const ExcelHubView: React.FC<ExcelHubViewProps> = ({
         return contacts.filter((c) => !c.isArchived && c.organization === exportOrg);
       case 'starred':
         return contacts.filter((c) => !c.isArchived && c.isStarred);
-      case 'department':
-        return contacts.filter((c) => !c.isArchived && c.department === exportDept);
       case 'archived':
         return contacts.filter((c) => c.isArchived);
       case 'all':
       default:
         return contacts;
     }
-  }, [contacts, exportScope, exportOrg, exportDept]);
+  }, [contacts, exportScope, exportOrg]);
 
   const handleRunExport = () => {
     if (exportCandidates.length === 0) {
@@ -162,14 +159,16 @@ export const ExcelHubView: React.FC<ExcelHubViewProps> = ({
     }
     exportContactsToExcel(exportCandidates, {
       includeJobTitle,
+      includeOfficeManager,
+      includeAddress,
       includeExtension,
       includeNotes,
       includeStatus,
       fileNamePrefix:
         exportScope === 'archived'
           ? 'telefon-nama-archive'
-          : exportScope === 'department'
-          ? `telefon-nama-unit`
+          : exportScope === 'organization'
+          ? 'telefon-nama-org'
           : 'telefon-nama-contacts',
     });
     onNotify(
@@ -312,7 +311,7 @@ export const ExcelHubView: React.FC<ExcelHubViewProps> = ({
                 فایل اکسل خود را اینجا رها کنید یا برای انتخاب کلیک کنید
               </h3>
               <p className="mt-2 text-xs text-slate-500 dark:text-slate-400 max-w-lg mx-auto leading-relaxed">
-                پشتیبانی کامل از فایل‌های XLSX، XLS و CSV با هر چیدمان دلخواه. سامانه به‌طور خودکار ستون‌های نام، واحد سازمانی، داخلی، موبایل، تلفن ثابت و یادداشت را تشخیص می‌دهد و قبل از ذخیره به شما پیش‌نمایش می‌دهد.
+                پشتیبانی کامل از فایل‌های XLSX، XLS و CSV با هر چیدمان دلخواه. سامانه به‌طور خودکار ستون‌های نام، سازمان، مسئول دفتر، آدرس، داخلی، موبایل، تلفن ثابت و یادداشت را تشخیص می‌دهد و قبل از ذخیره به شما پیش‌نمایش می‌دهد.
               </p>
               <div className="mt-5">
                 <span className="inline-flex items-center gap-2 h-9 px-4 rounded-lg bg-blue-600 text-white text-xs font-medium">
@@ -384,7 +383,7 @@ export const ExcelHubView: React.FC<ExcelHubViewProps> = ({
               {/* Column Mapping Table */}
               <div className="p-5 border-b border-slate-200 dark:border-slate-800">
                 <p className="text-xs text-slate-500 dark:text-slate-400 mb-4">
-                  ستون‌های فایل شما به‌طور هوشمند تشخیص داده شدند. در صورت نیاز می‌توانید نقش هر ستون را از منوی بالای آن تغییر دهید (مثلاً چند ستون شماره را به یک مخاطب اختصاص دهید یا ستون نام و نام خانوادگی را ترکیب کنید).
+                  ستون‌های فایل شما به‌طور هوشمند تشخیص داده شدند. در صورت نیاز می‌توانید نقش هر ستون را از منوی بالای آن تغییر دهید.
                 </p>
 
                 <div className="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-lg">
@@ -523,7 +522,6 @@ export const ExcelHubView: React.FC<ExcelHubViewProps> = ({
                   [
                     { id: 'active', label: 'همه مخاطبین فعال' },
                     { id: 'organization', label: 'فقط یک سازمان خاص' },
-                    { id: 'department', label: 'فقط یک واحد سازمانی خاص' },
                     { id: 'starred', label: 'فقط مخاطبین برگزیده (ستاره‌دار)' },
                     { id: 'archived', label: 'فقط مخاطبین بایگانی‌شده' },
                     { id: 'all', label: 'کل بانک اطلاعاتی (فعال + بایگانی)' },
@@ -566,22 +564,6 @@ export const ExcelHubView: React.FC<ExcelHubViewProps> = ({
                   </select>
                 </div>
               )}
-
-              {exportScope === 'department' && (
-                <div className="pt-1">
-                  <select
-                    value={exportDept}
-                    onChange={(e) => setExportDept(e.target.value)}
-                    className="w-full h-10 px-3 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-sm text-slate-900 dark:text-slate-100 outline-none"
-                  >
-                    {departments.map((d) => (
-                      <option key={d} value={d}>
-                        {d}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              )}
             </div>
 
             {/* Optional Columns */}
@@ -590,7 +572,7 @@ export const ExcelHubView: React.FC<ExcelHubViewProps> = ({
                 ۲. ستون‌های تکمیلی فایل اکسل
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                ستون‌های نام، واحد سازمانی، شماره اصلی و سایر شماره‌ها به‌صورت پیش‌فرض در فایل اکسل قرار می‌گیرند.
+                ستون‌های نام، سازمان، شماره اصلی و سایر شماره‌ها به‌صورت پیش‌فرض در فایل اکسل قرار می‌گیرند.
               </p>
               <div className="space-y-2.5 pt-1">
                 {[
@@ -598,6 +580,16 @@ export const ExcelHubView: React.FC<ExcelHubViewProps> = ({
                     label: 'سمت شغلی',
                     checked: includeJobTitle,
                     onChange: setIncludeJobTitle,
+                  },
+                  {
+                    label: 'مسئول دفتر',
+                    checked: includeOfficeManager,
+                    onChange: setIncludeOfficeManager,
+                  },
+                  {
+                    label: 'آدرس',
+                    checked: includeAddress,
+                    onChange: setIncludeAddress,
                   },
                   {
                     label: 'شماره داخلی',

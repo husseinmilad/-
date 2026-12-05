@@ -7,13 +7,13 @@ interface ContactFormModalProps {
   isOpen: boolean;
   editingContact: Contact | null;
   organizations: string[];
-  departments: string[];
   onClose: () => void;
   onSave: (contactData: {
     id?: string;
     fullName: string;
     organization: string;
-    department: string;
+    officeManager: string;
+    address: string;
     jobTitle: string;
     extension: string;
     phones: PhoneEntry[];
@@ -28,7 +28,6 @@ export const ContactFormModal: React.FC<ContactFormModalProps> = ({
   isOpen,
   editingContact,
   organizations,
-  departments,
   onClose,
   onSave,
 }) => {
@@ -37,10 +36,8 @@ export const ContactFormModal: React.FC<ContactFormModalProps> = ({
   const [isAddingNewOrg, setIsAddingNewOrg] = useState(false);
   const [newOrgName, setNewOrgName] = useState('');
 
-  const [department, setDepartment] = useState('');
-  const [isAddingNewDept, setIsAddingNewDept] = useState(false);
-  const [newDeptName, setNewDeptName] = useState('');
-
+  const [officeManager, setOfficeManager] = useState('');
+  const [address, setAddress] = useState('');
   const [jobTitle, setJobTitle] = useState('');
   const [extension, setExtension] = useState('');
   const [isStarred, setIsStarred] = useState(false);
@@ -55,14 +52,13 @@ export const ContactFormModal: React.FC<ContactFormModalProps> = ({
     setError('');
     setIsAddingNewOrg(false);
     setNewOrgName('');
-    setIsAddingNewDept(false);
-    setNewDeptName('');
     setInitialNote('');
 
     if (editingContact) {
       setFullName(editingContact.fullName);
       setOrganization(editingContact.organization || '');
-      setDepartment(editingContact.department);
+      setOfficeManager(editingContact.officeManager || '');
+      setAddress(editingContact.address || '');
       setJobTitle(editingContact.jobTitle);
       setExtension(editingContact.extension);
       setIsStarred(editingContact.isStarred);
@@ -74,13 +70,14 @@ export const ContactFormModal: React.FC<ContactFormModalProps> = ({
     } else {
       setFullName('');
       setOrganization(organizations[0] || '');
-      setDepartment(departments[0] || '');
+      setOfficeManager('');
+      setAddress('');
       setJobTitle('');
       setExtension('');
       setIsStarred(false);
       setPhones([{ id: createId('ph'), number: '', type: 'mobile', isPrimary: true }]);
     }
-  }, [isOpen, editingContact, organizations, departments]);
+  }, [isOpen, editingContact, organizations]);
 
   if (!isOpen) return null;
 
@@ -140,15 +137,13 @@ export const ContactFormModal: React.FC<ContactFormModalProps> = ({
     }
 
     const resolvedOrganization = isAddingNewOrg ? newOrgName.trim() : organization.trim();
-    const resolvedDepartment = isAddingNewDept
-      ? newDeptName.trim() || 'عمومی'
-      : department.trim() || 'عمومی';
 
     onSave({
       id: editingContact?.id,
       fullName: trimmedName,
       organization: resolvedOrganization,
-      department: resolvedDepartment,
+      officeManager: officeManager.trim(),
+      address: address.trim(),
       jobTitle: jobTitle.trim(),
       extension: cleanedExt,
       phones: cleanedPhones,
@@ -211,7 +206,7 @@ export const ContactFormModal: React.FC<ContactFormModalProps> = ({
               <button
                 type="button"
                 onClick={() => setIsStarred((s) => !s)}
-                className={`w-full h-10 px-3 rounded-lg border text-sm font-medium inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap ${
+                className={`w-full h-10 px-3 rounded-lg border text-sm font-medium inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap cursor-pointer ${
                   isStarred
                     ? 'bg-amber-50 border-amber-300 text-amber-800 dark:bg-amber-950/50 dark:border-amber-700 dark:text-amber-300'
                     : 'bg-white border-slate-300 text-slate-600 hover:bg-slate-50 dark:bg-slate-950 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800'
@@ -223,7 +218,7 @@ export const ContactFormModal: React.FC<ContactFormModalProps> = ({
             </div>
           </div>
 
-          {/* Row 2: Organization & Department */}
+          {/* Row 2: Organization & Job Title */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <div className="flex items-center justify-between mb-1.5">
@@ -266,49 +261,6 @@ export const ContactFormModal: React.FC<ContactFormModalProps> = ({
             </div>
 
             <div>
-              <div className="flex items-center justify-between mb-1.5">
-                <label className="text-xs font-medium text-slate-600 dark:text-slate-300">
-                  واحد سازمانی / بخش
-                </label>
-                <button
-                  type="button"
-                  onClick={() => setIsAddingNewDept((v) => !v)}
-                  className="text-xs font-medium text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
-                >
-                  {isAddingNewDept ? 'انتخاب از فهرست' : '+ واحد جدید'}
-                </button>
-              </div>
-              {isAddingNewDept ? (
-                <input
-                  type="text"
-                  value={newDeptName}
-                  onChange={(e) => setNewDeptName(e.target.value)}
-                  placeholder="نام واحد جدید را بنویسید..."
-                  className="w-full h-10 px-3.5 rounded-lg bg-white dark:bg-slate-950 border border-blue-400 dark:border-blue-600 text-sm text-slate-900 dark:text-slate-100 focus:ring-2 focus:ring-blue-500/20 outline-none"
-                />
-              ) : (
-                <select
-                  value={department}
-                  onChange={(e) => setDepartment(e.target.value)}
-                  className="w-full h-10 px-3 rounded-lg bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-sm text-slate-900 dark:text-slate-100 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-none"
-                >
-                  <option value="">عمومی / بدون واحد</option>
-                  {departments.map((d) => (
-                    <option key={d} value={d}>
-                      {d}
-                    </option>
-                  ))}
-                  {department && !departments.includes(department) && (
-                    <option value={department}>{department}</option>
-                  )}
-                </select>
-              )}
-            </div>
-          </div>
-
-          {/* Row 3: Job Title & Extension */}
-          <div className="grid grid-cols-1 sm:grid-cols-12 gap-4">
-            <div className="sm:col-span-8">
               <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1.5">
                 سمت شغلی
               </label>
@@ -316,7 +268,23 @@ export const ContactFormModal: React.FC<ContactFormModalProps> = ({
                 type="text"
                 value={jobTitle}
                 onChange={(e) => setJobTitle(e.target.value)}
-                placeholder="مثال: کارشناس ارشد، مدیر بخش"
+                placeholder="مثال: مدیرکل، کارشناس ارشد، مشاور"
+                className="w-full h-10 px-3.5 rounded-lg bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-sm text-slate-900 dark:text-slate-100 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-none"
+              />
+            </div>
+          </div>
+
+          {/* Row 3: Office Manager & Extension */}
+          <div className="grid grid-cols-1 sm:grid-cols-12 gap-4">
+            <div className="sm:col-span-8">
+              <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1.5">
+                مسئول دفتر
+              </label>
+              <input
+                type="text"
+                value={officeManager}
+                onChange={(e) => setOfficeManager(e.target.value)}
+                placeholder="مثال: خانم الهام کاظمی‌فر (داخلی ۱۰۲)"
                 className="w-full h-10 px-3.5 rounded-lg bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-sm text-slate-900 dark:text-slate-100 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-none"
               />
             </div>
@@ -336,7 +304,21 @@ export const ContactFormModal: React.FC<ContactFormModalProps> = ({
             </div>
           </div>
 
-          {/* Row 4: Dynamic Multiple Phone Numbers */}
+          {/* Row 4: Address */}
+          <div>
+            <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1.5">
+              آدرس
+            </label>
+            <input
+              type="text"
+              value={address}
+              onChange={(e) => setAddress(e.target.value)}
+              placeholder="مثال: تهران، خیابان ولیعصر، ساختمان مرکزی، طبقه ۴، اتاق ۴۰۲"
+              className="w-full h-10 px-3.5 rounded-lg bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-sm text-slate-900 dark:text-slate-100 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-none"
+            />
+          </div>
+
+          {/* Row 5: Dynamic Multiple Phone Numbers */}
           <div className="pt-3 border-t border-slate-200 dark:border-slate-800">
             <div className="flex items-center justify-between mb-3">
               <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">
@@ -423,7 +405,7 @@ export const ContactFormModal: React.FC<ContactFormModalProps> = ({
                 rows={3}
                 value={initialNote}
                 onChange={(e) => setInitialNote(e.target.value)}
-                placeholder="توضیحات تکمیلی، ساعات پاسخگویی، آدرس اتاق یا نکات مهم پیگیری..."
+                placeholder="توضیحات تکمیلی، ساعات پاسخگویی یا نکات مهم پیگیری..."
                 className="w-full p-3 rounded-lg bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-sm text-slate-900 dark:text-slate-100 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-none resize-none"
               />
             </div>

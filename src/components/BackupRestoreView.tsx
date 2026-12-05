@@ -16,7 +16,6 @@ import { parseBackupJson } from '../utils/storage';
 interface BackupRestoreViewProps {
   contacts: Contact[];
   organizations: string[];
-  departments: string[];
   lastBackupAt: string | null;
   hasSampleData: boolean;
   onDownloadBackup: () => void;
@@ -28,7 +27,6 @@ interface BackupRestoreViewProps {
 export const BackupRestoreView: React.FC<BackupRestoreViewProps> = ({
   contacts,
   organizations,
-  departments,
   lastBackupAt,
   hasSampleData,
   onDownloadBackup,
@@ -83,7 +81,7 @@ export const BackupRestoreView: React.FC<BackupRestoreViewProps> = ({
               </h2>
             </div>
             <p className="text-xs text-slate-500 dark:text-slate-400 max-w-2xl leading-relaxed">
-              یک فایل پشتیبان استاندارد شامل تمام مخاطبین فعال، بخش بایگانی، شماره‌های چندگانه، داخلی‌ها، واحدهای سازمانی و تاریخچه یادداشت‌ها روی رایانه شما ذخیره می‌شود.
+              یک فایل پشتیبان استاندارد شامل تمام مخاطبین فعال، بخش بایگانی، شماره‌های چندگانه، داخلی‌ها، سازمان‌ها، مسئولین دفاتر، آدرس‌ها و تاریخچه یادداشت‌ها روی رایانه شما ذخیره می‌شود.
             </p>
             <div className="pt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-slate-600 dark:text-slate-300 tabular-nums">
               <span>{toPersianDigits(activeCount)} مخاطب فعال</span>
@@ -91,8 +89,6 @@ export const BackupRestoreView: React.FC<BackupRestoreViewProps> = ({
               <span>{toPersianDigits(archivedCount)} بایگانی</span>
               <span aria-hidden="true">·</span>
               <span>{toPersianDigits(organizations.length)} سازمان</span>
-              <span aria-hidden="true">·</span>
-              <span>{toPersianDigits(departments.length)} واحد سازمانی</span>
               <span aria-hidden="true">·</span>
               <span>{toPersianDigits(totalNotes)} یادداشت</span>
               <span aria-hidden="true">·</span>
